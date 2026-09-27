@@ -22,6 +22,16 @@ function App() {
   const [showLogin, setShowLogin] = useState(false);
   const [authMode, setAuthMode] = useState("user");
   const [showUserRegister, setShowUserRegister] = useState(false);
+  const [showRetailerRegister, setShowRetailerRegister] = useState(false);
+
+const [retailerShopName, setRetailerShopName] = useState("");
+const [retailerOwnerName, setRetailerOwnerName] = useState("");
+const [retailerEmail, setRetailerEmail] = useState("");
+const [retailerPassword, setRetailerPassword] = useState("");
+const [retailerWhatsApp, setRetailerWhatsApp] = useState("");
+
+const [isRetailerRegistering, setIsRetailerRegistering] = useState(false);
+
 
   const [user, setUser] = useState(() => {
     const savedUser = localStorage.getItem("user");
@@ -976,6 +986,87 @@ function App() {
       setIsLoggingIn(false);
     }
   };
+  const handleRetailerRegister = async () => {
+  const shopName = retailerShopName.trim();
+  const ownerName = retailerOwnerName.trim();
+  const emailValue = retailerEmail.trim();
+  const passwordValue = retailerPassword;
+  const whatsappValue = retailerWhatsApp.replace(/\D/g, "");
+
+  if (!shopName || !ownerName || !emailValue || !passwordValue) {
+    alert("Shop name, owner name, email and password are required.");
+    return;
+  }
+
+  if (shopName.length < 2 || shopName.length > 100) {
+    alert("Shop name must be between 2 and 100 characters.");
+    return;
+  }
+
+  if (ownerName.length < 2 || ownerName.length > 50) {
+    alert("Owner name must be between 2 and 50 characters.");
+    return;
+  }
+
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailValue)) {
+    alert("Please enter a valid email address.");
+    return;
+  }
+
+  if (passwordValue.length < 6) {
+    alert("Password must be at least 6 characters.");
+    return;
+  }
+
+  if (whatsappValue && !/^[6-9]\d{9}$/.test(whatsappValue)) {
+    alert("Please enter a valid 10-digit WhatsApp number.");
+    return;
+  }
+
+  setIsRetailerRegistering(true);
+
+  try {
+    const response = await fetch(
+      `${API_BASE_URL}/api/auth/register`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          shop_name: shopName,
+          owner_name: ownerName,
+          email: emailValue,
+          password: passwordValue,
+          whatsapp: whatsappValue,
+        }),
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      alert(data.error || "Retailer registration failed.");
+      return;
+    }
+
+    alert("Retailer account created successfully! Please login.");
+
+    setShowRetailerRegister(false);
+    setAuthMode("retailer");
+
+    setRetailerShopName("");
+    setRetailerOwnerName("");
+    setRetailerEmail(emailValue);
+    setRetailerPassword("");
+    setRetailerWhatsApp("");
+  } catch (error) {
+    console.error("Retailer registration error:", error);
+    alert("Unable to connect to server.");
+  } finally {
+    setIsRetailerRegistering(false);
+  }
+};
   const handleUserLogin = async () => {
     const emailValue = userEmail.trim();
     const passwordValue = userPassword;
@@ -2165,48 +2256,128 @@ function App() {
             </div>
 
             {authMode === "retailer" ? (
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  handleLogin();
-                }}
-              >
-                <h2>{t.retailerLogin}</h2>
+  showRetailerRegister ? (
+    <>
+      <h2>Create Retailer Account</h2>
 
-                <input
-                  type="email"
-                  placeholder="Email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  autoComplete="email"
-                  maxLength={150}
-                  required
-                />
+      <input
+        type="text"
+        placeholder="Shop Name"
+        value={retailerShopName}
+        onChange={(e) =>
+          setRetailerShopName(e.target.value)
+        }
+        maxLength={100}
+      />
 
-                <input
-                  type="password"
-                  placeholder="Password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  autoComplete="current-password"
-                  minLength={6}
-                  maxLength={72}
-                  required
-                />
+      <input
+        type="text"
+        placeholder="Owner Name"
+        value={retailerOwnerName}
+        onChange={(e) =>
+          setRetailerOwnerName(e.target.value)
+        }
+        maxLength={50}
+      />
 
-                <p className="validation-hint">
-                  Enter a valid email address and a password of 6 or more characters.
-                </p>
+      <input
+        type="email"
+        placeholder="Email"
+        value={retailerEmail}
+        onChange={(e) =>
+          setRetailerEmail(e.target.value)
+        }
+        maxLength={150}
+      />
 
-                <button
-                  type="submit"
-                  className="login-submit"
-                  disabled={isLoggingIn}
-                >
-                  {isLoggingIn ? "Logging in..." : t.login}
-                </button>
-              </form>
-            ) : showUserRegister ? (
+      <input
+        type="password"
+        placeholder="Password"
+        value={retailerPassword}
+        onChange={(e) =>
+          setRetailerPassword(e.target.value)
+        }
+      />
+
+      <input
+        type="tel"
+        placeholder="WhatsApp Number (optional)"
+        value={retailerWhatsApp}
+        onChange={(e) =>
+          setRetailerWhatsApp(
+            e.target.value
+              .replace(/\D/g, "")
+              .slice(0, 10)
+          )
+        }
+        maxLength={10}
+        inputMode="numeric"
+      />
+
+      <button
+        className="login-submit"
+        onClick={handleRetailerRegister}
+        disabled={isRetailerRegistering}
+      >
+        {isRetailerRegistering
+          ? "Creating..."
+          : "Create Retailer Account"}
+      </button>
+
+      <button
+        type="button"
+        className="auth-text-button"
+        onClick={() =>
+          setShowRetailerRegister(false)
+        }
+      >
+        Already have an account? Login
+      </button>
+    </>
+  ) : (
+    <>
+      <h2>{t.retailerLogin}</h2>
+
+      <input
+        type="email"
+        placeholder="Email"
+        value={email}
+        onChange={(e) =>
+          setEmail(e.target.value)
+        }
+      />
+
+      <input
+        type="password"
+        placeholder="Password"
+        value={password}
+        onChange={(e) =>
+          setPassword(e.target.value)
+        }
+      />
+
+      <button
+        className="login-submit"
+        onClick={handleLogin}
+        disabled={isLoggingIn}
+      >
+        {isLoggingIn
+          ? "Logging in..."
+          : t.login}
+      </button>
+
+      <button
+        type="button"
+        className="auth-text-button"
+        onClick={() =>
+          setShowRetailerRegister(true)
+        }
+      >
+        Don't have an account? Register
+      </button>
+    </>
+  )
+) : showUserRegister ? (
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
