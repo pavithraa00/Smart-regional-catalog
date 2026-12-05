@@ -85,7 +85,32 @@ const [isRetailerRegistering, setIsRetailerRegistering] = useState(false);
   const [checkoutEmail, setCheckoutEmail] = useState("");
   const [checkoutPhone, setCheckoutPhone] = useState("");
   const [checkoutAddress, setCheckoutAddress] = useState("");
+  const [isPlacingOrder, setIsPlacingOrder] = useState(false);
 
+  // Customer account features
+  const [showAccount, setShowAccount] = useState(false);
+  const [accountTab, setAccountTab] = useState("track");
+  const [accountOrders, setAccountOrders] = useState([]);
+  const [wishlistItems, setWishlistItems] = useState([]);
+  const [myReviews, setMyReviews] = useState([]);
+  const [accountLoading, setAccountLoading] = useState(false);
+  const [accountError, setAccountError] = useState("");
+  const [productReviewSummary, setProductReviewSummary] = useState({ average_rating: 0, review_count: 0, reviews: [] });
+  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewText, setReviewText] = useState("");
+  const [savingReview, setSavingReview] = useState(false);
+
+  // Retailer order management
+  const [retailerOrders, setRetailerOrders] = useState([]);
+  const [retailerOrdersLoading, setRetailerOrdersLoading] = useState(false);
+  const [retailerOrdersError, setRetailerOrdersError] = useState("");
+  const [retailerStatusSelections, setRetailerStatusSelections] = useState({});
+// Retailer Analytics and Inventory Alerts
+const [retailerAnalytics, setRetailerAnalytics] = useState(null);
+const [inventoryAlerts, setInventoryAlerts] = useState([]);
+const [inventoryThreshold, setInventoryThreshold] = useState(5);
+const [retailerInsightsLoading, setRetailerInsightsLoading] = useState(false);
+const [retailerInsightsError, setRetailerInsightsError] = useState("");
   // ===============================
   // SHOPPING CART STATE
   // ===============================
@@ -682,7 +707,32 @@ const [isRetailerRegistering, setIsRetailerRegistering] = useState(false);
     },
   };
 
-  const t = translations[language] || translations.en;
+
+
+  // Additional translations for customer, retailer, analytics and review features.
+  const featureTranslations = {
+    en: {
+      myAccount: "My Account", customerSpace: "CUSTOMER SPACE", welcomeBack: "Welcome back", accountIntro: "Your saved products and orders are here.", refreshAccount: "Refresh account", ordersSaved: "Orders saved", inProgress: "In progress", wishlist: "Wishlist", myReviews: "My reviews", trackOrders: "Track Orders", orderHistory: "Order History", loadingAccount: "Loading your account data…", noOrdersProgress: "No orders in progress", noOrderHistory: "No order history yet", followOrderStatus: "When you place an order, you can follow its status here.", savedOrdersInfo: "Orders placed through your account will be saved here.", browseProducts: "Browse products", cancelledOrder: "This order was cancelled.", readyDispatched: "Ready / Dispatched", delivery: "Delivery", total: "Total", statusTrackingInfo: "Status tracking is updated by the retailer. WhatsApp messages are prepared separately; they do not automatically confirm retailer acceptance.", emptyWishlist: "Your wishlist is empty", wishlistHint: "Tap the heart on a product to save it here.", exploreProducts: "Explore products", noImage: "No image", viewProduct: "View product", remove: "Remove", noReviews: "No reviews yet", reviewHint: "After an order is marked delivered, open that product to leave a rating and review.", orderManagement: "ORDER MANAGEMENT", customerOrders: "Customer Orders", reviewOrders: "Review orders for your shop and update their status.", refreshOrders: "Refresh orders", retailerAnalytics: "Retailer Analytics", storePerformance: "STORE PERFORMANCE", monitorPerformance: "Monitor your shop performance and inventory.", loading: "Loading...", refresh: "Refresh", alertThreshold: "Alert when stock reaches:", applyThreshold: "Apply Threshold", defaultUnits: "Default: 5 units", totalProducts: "Total Products", inventoryUnits: "Inventory Units", totalOrders: "Total Orders", pendingOrders: "Pending Orders", deliveredRevenue: "Delivered Revenue", inventoryAlerts: "Inventory Alerts", topSelling: "Top Selling Products", noSalesData: "No sales data available yet.", sold: "sold", smartInventory: "Smart Inventory Alerts", productsNeedAttention: "products need attention.", sufficientStock: "All products have sufficient stock.", outOfStock: "OUT OF STOCK", lowStock: "LOW STOCK", availableQuantity: "Available quantity:", analyticsUnavailable: "Analytics are not available yet. Click Refresh to load your store data.", loadingOrders: "Loading orders…", noShopOrders: "No orders have been placed for your shop yet.", customerPhone: "Customer phone:", chooseStatus: "Choose next status…", updateStatus: "Update status", cannotUpdate: "This order is completed and cannot be updated further.", myAccountNav: "My Account", localRetailer: "Local Retailer", productAvailable: "Product available from the listed local retailer.", savedToWishlist: "♥ Saved to Wishlist", saveToWishlist: "♡ Save to Wishlist", outOfStockButton: "Out of Stock", addedToCart: "Added to Cart ✓", addToCart: "Add to Cart", ratingsReviews: "Ratings & Reviews", average: "average", reviews: "reviews", writeReview: "Write your review", yourRating: "Your rating", shareExperience: "Share your experience with this product…", savingReview: "Saving review…", submitReview: "Submit review", reviewAfterDelivery: "You can submit a review after the retailer marks an order containing this product as delivered.", loginToReview: "Log in as a customer and purchase this product to leave a review after delivery.", noProductReviews: "No reviews for this product yet.", placeOrder: "Place Your Order", checkout: "CHECKOUT", customerName: "Customer Name", emailAddress: "Email Address", phoneNumber: "Phone Number", deliveryAddress: "Delivery Address", items: "Items", savingOrder: "Saving Order...", placeWhatsApp: "📱 Place Order on WhatsApp", closeCheckout: "Close checkout", closeProduct: "Close product details"
+    },
+    te: {
+      myAccount: "నా ఖాతా", customerSpace: "కస్టమర్ విభాగం", welcomeBack: "తిరిగి స్వాగతం", accountIntro: "మీ సేవ్ చేసిన ఉత్పత్తులు మరియు ఆర్డర్లు ఇక్కడ ఉన్నాయి.", refreshAccount: "ఖాతాను రిఫ్రెష్ చేయండి", ordersSaved: "సేవ్ చేసిన ఆర్డర్లు", inProgress: "ప్రగతిలో ఉంది", wishlist: "కోరికల జాబితా", myReviews: "నా సమీక్షలు", trackOrders: "ఆర్డర్లను ట్రాక్ చేయండి", orderHistory: "ఆర్డర్ చరిత్ర", loadingAccount: "మీ ఖాతా వివరాలు లోడ్ అవుతున్నాయి…", noOrdersProgress: "ప్రగతిలో ఆర్డర్లు లేవు", noOrderHistory: "ఇంకా ఆర్డర్ చరిత్ర లేదు", followOrderStatus: "మీరు ఆర్డర్ చేసినప్పుడు దాని స్థితిని ఇక్కడ చూడవచ్చు.", savedOrdersInfo: "మీ ఖాతా ద్వారా చేసిన ఆర్డర్లు ఇక్కడ సేవ్ అవుతాయి.", browseProducts: "ఉత్పత్తులను చూడండి", cancelledOrder: "ఈ ఆర్డర్ రద్దు చేయబడింది.", readyDispatched: "సిద్ధం / పంపబడింది", delivery: "డెలివరీ", total: "మొత్తం", statusTrackingInfo: "ఆర్డర్ స్థితిని రిటైలర్ నవీకరిస్తారు. WhatsApp సందేశాలు వేరుగా సిద్ధమవుతాయి; అవి రిటైలర్ ఆమోదాన్ని స్వయంచాలకంగా నిర్ధారించవు.", emptyWishlist: "మీ కోరికల జాబితా ఖాళీగా ఉంది", wishlistHint: "ఉత్పత్తిని ఇక్కడ సేవ్ చేయడానికి గుండె గుర్తును నొక్కండి.", exploreProducts: "ఉత్పత్తులను అన్వేషించండి", noImage: "చిత్రం లేదు", viewProduct: "ఉత్పత్తిని చూడండి", remove: "తొలగించండి", noReviews: "ఇంకా సమీక్షలు లేవు", reviewHint: "ఆర్డర్ డెలివరీ అయిన తర్వాత ఆ ఉత్పత్తిని తెరిచి రేటింగ్ మరియు సమీక్ష ఇవ్వండి.", orderManagement: "ఆర్డర్ నిర్వహణ", customerOrders: "కస్టమర్ ఆర్డర్లు", reviewOrders: "మీ దుకాణం ఆర్డర్లను పరిశీలించి వాటి స్థితిని నవీకరించండి.", refreshOrders: "ఆర్డర్లను రిఫ్రెష్ చేయండి", retailerAnalytics: "రిటైలర్ విశ్లేషణలు", storePerformance: "దుకాణ పనితీరు", monitorPerformance: "మీ దుకాణ పనితీరు మరియు స్టాక్‌ను పర్యవేక్షించండి.", loading: "లోడ్ అవుతోంది...", refresh: "రిఫ్రెష్", alertThreshold: "స్టాక్ ఈ స్థాయికి చేరినప్పుడు హెచ్చరించండి:", applyThreshold: "పరిమితిని వర్తింపజేయండి", defaultUnits: "డిఫాల్ట్: 5 యూనిట్లు", totalProducts: "మొత్తం ఉత్పత్తులు", inventoryUnits: "స్టాక్ యూనిట్లు", totalOrders: "మొత్తం ఆర్డర్లు", pendingOrders: "పెండింగ్ ఆర్డర్లు", deliveredRevenue: "డెలివరీ ఆదాయం", inventoryAlerts: "స్టాక్ హెచ్చరికలు", topSelling: "అత్యధికంగా అమ్ముడైన ఉత్పత్తులు", noSalesData: "ఇంకా అమ్మకాల సమాచారం లేదు.", sold: "అమ్ముడయ్యాయి", smartInventory: "స్మార్ట్ స్టాక్ హెచ్చరికలు", productsNeedAttention: "ఉత్పత్తులకు శ్రద్ధ అవసరం.", sufficientStock: "అన్ని ఉత్పత్తులకు సరిపడా స్టాక్ ఉంది.", outOfStock: "స్టాక్ లేదు", lowStock: "తక్కువ స్టాక్", availableQuantity: "అందుబాటులో ఉన్న పరిమాణం:", analyticsUnavailable: "విశ్లేషణలు ఇంకా అందుబాటులో లేవు. దుకాణ వివరాలను లోడ్ చేయడానికి రిఫ్రెష్ నొక్కండి.", loadingOrders: "ఆర్డర్లు లోడ్ అవుతున్నాయి…", noShopOrders: "మీ దుకాణానికి ఇంకా ఆర్డర్లు రాలేదు.", customerPhone: "కస్టమర్ ఫోన్:", chooseStatus: "తదుపరి స్థితిని ఎంచుకోండి…", updateStatus: "స్థితిని నవీకరించండి", cannotUpdate: "ఈ ఆర్డర్ పూర్తయింది; ఇకపై నవీకరించలేరు.", myAccountNav: "నా ఖాతా", localRetailer: "స్థానిక రిటైలర్", productAvailable: "ఈ ఉత్పత్తి పేర్కొన్న స్థానిక రిటైలర్ వద్ద అందుబాటులో ఉంది.", savedToWishlist: "♥ కోరికల జాబితాలో సేవ్ అయింది", saveToWishlist: "♡ కోరికల జాబితాలో సేవ్ చేయండి", outOfStockButton: "స్టాక్ లేదు", addedToCart: "కార్ట్‌లో చేర్చబడింది ✓", addToCart: "కార్ట్‌కు జోడించండి", ratingsReviews: "రేటింగ్‌లు & సమీక్షలు", average: "సగటు", reviews: "సమీక్షలు", writeReview: "మీ సమీక్ష రాయండి", yourRating: "మీ రేటింగ్", shareExperience: "ఈ ఉత్పత్తితో మీ అనుభవాన్ని పంచుకోండి…", savingReview: "సమీక్ష సేవ్ అవుతోంది…", submitReview: "సమీక్షను సమర్పించండి", reviewAfterDelivery: "ఈ ఉత్పత్తి ఉన్న ఆర్డర్ డెలివరీ అయినట్లు రిటైలర్ గుర్తించిన తర్వాత సమీక్ష ఇవ్వవచ్చు.", loginToReview: "డెలివరీ తర్వాత సమీక్ష ఇవ్వడానికి కస్టమర్‌గా లాగిన్ అయి ఈ ఉత్పత్తిని కొనండి.", noProductReviews: "ఈ ఉత్పత్తికి ఇంకా సమీక్షలు లేవు.", placeOrder: "మీ ఆర్డర్ ఇవ్వండి", checkout: "చెక్‌అవుట్", customerName: "కస్టమర్ పేరు", emailAddress: "ఇమెయిల్ చిరునామా", phoneNumber: "ఫోన్ నంబర్", deliveryAddress: "డెలివరీ చిరునామా", items: "వస్తువులు", savingOrder: "ఆర్డర్ సేవ్ అవుతోంది...", placeWhatsApp: "📱 WhatsApp ద్వారా ఆర్డర్ చేయండి", closeCheckout: "చెక్‌అవుట్ మూసివేయండి", closeProduct: "ఉత్పత్తి వివరాలను మూసివేయండి"
+    },
+    hi: {
+      myAccount: "मेरा खाता", customerSpace: "ग्राहक अनुभाग", welcomeBack: "वापसी पर स्वागत है", accountIntro: "आपके सहेजे गए उत्पाद और ऑर्डर यहाँ हैं।", refreshAccount: "खाता रीफ़्रेश करें", ordersSaved: "सहेजे गए ऑर्डर", inProgress: "प्रगति में", wishlist: "विशलिस्ट", myReviews: "मेरी समीक्षाएँ", trackOrders: "ऑर्डर ट्रैक करें", orderHistory: "ऑर्डर इतिहास", loadingAccount: "आपके खाते का डेटा लोड हो रहा है…", noOrdersProgress: "कोई ऑर्डर प्रगति में नहीं है", noOrderHistory: "अभी कोई ऑर्डर इतिहास नहीं है", followOrderStatus: "ऑर्डर करने के बाद आप उसकी स्थिति यहाँ देख सकते हैं।", savedOrdersInfo: "आपके खाते से किए गए ऑर्डर यहाँ सहेजे जाएँगे।", browseProducts: "उत्पाद देखें", cancelledOrder: "यह ऑर्डर रद्द कर दिया गया था।", readyDispatched: "तैयार / भेज दिया गया", delivery: "डिलीवरी", total: "कुल", statusTrackingInfo: "ऑर्डर की स्थिति रिटेलर अपडेट करता है। WhatsApp संदेश अलग से तैयार होते हैं; वे रिटेलर की स्वीकृति की पुष्टि अपने आप नहीं करते।", emptyWishlist: "आपकी विशलिस्ट खाली है", wishlistHint: "किसी उत्पाद को यहाँ सहेजने के लिए दिल के निशान पर टैप करें।", exploreProducts: "उत्पाद देखें", noImage: "कोई चित्र नहीं", viewProduct: "उत्पाद देखें", remove: "हटाएँ", noReviews: "अभी कोई समीक्षा नहीं", reviewHint: "ऑर्डर डिलीवर होने के बाद उस उत्पाद को खोलकर रेटिंग और समीक्षा दें।", orderManagement: "ऑर्डर प्रबंधन", customerOrders: "ग्राहक ऑर्डर", reviewOrders: "अपनी दुकान के ऑर्डर देखें और उनकी स्थिति अपडेट करें।", refreshOrders: "ऑर्डर रीफ़्रेश करें", retailerAnalytics: "रिटेलर विश्लेषण", storePerformance: "दुकान का प्रदर्शन", monitorPerformance: "अपनी दुकान के प्रदर्शन और स्टॉक पर नज़र रखें।", loading: "लोड हो रहा है...", refresh: "रीफ़्रेश", alertThreshold: "स्टॉक इस स्तर पर पहुँचने पर चेतावनी दें:", applyThreshold: "सीमा लागू करें", defaultUnits: "डिफ़ॉल्ट: 5 यूनिट", totalProducts: "कुल उत्पाद", inventoryUnits: "इन्वेंटरी यूनिट", totalOrders: "कुल ऑर्डर", pendingOrders: "लंबित ऑर्डर", deliveredRevenue: "डिलीवर किए गए ऑर्डर की आय", inventoryAlerts: "स्टॉक चेतावनियाँ", topSelling: "सबसे अधिक बिकने वाले उत्पाद", noSalesData: "अभी बिक्री का डेटा उपलब्ध नहीं है।", sold: "बिके", smartInventory: "स्मार्ट स्टॉक चेतावनियाँ", productsNeedAttention: "उत्पादों पर ध्यान देना आवश्यक है।", sufficientStock: "सभी उत्पादों का स्टॉक पर्याप्त है।", outOfStock: "स्टॉक समाप्त", lowStock: "कम स्टॉक", availableQuantity: "उपलब्ध मात्रा:", analyticsUnavailable: "विश्लेषण अभी उपलब्ध नहीं हैं। दुकान का डेटा लोड करने के लिए रीफ़्रेश करें।", loadingOrders: "ऑर्डर लोड हो रहे हैं…", noShopOrders: "अभी आपकी दुकान के लिए कोई ऑर्डर नहीं आया है।", customerPhone: "ग्राहक का फ़ोन:", chooseStatus: "अगली स्थिति चुनें…", updateStatus: "स्थिति अपडेट करें", cannotUpdate: "यह ऑर्डर पूरा हो चुका है और अब अपडेट नहीं किया जा सकता।", myAccountNav: "मेरा खाता", localRetailer: "स्थानीय रिटेलर", productAvailable: "उत्पाद सूचीबद्ध स्थानीय रिटेलर के पास उपलब्ध है।", savedToWishlist: "♥ विशलिस्ट में सहेजा गया", saveToWishlist: "♡ विशलिस्ट में सहेजें", outOfStockButton: "स्टॉक समाप्त", addedToCart: "कार्ट में जोड़ा गया ✓", addToCart: "कार्ट में जोड़ें", ratingsReviews: "रेटिंग और समीक्षाएँ", average: "औसत", reviews: "समीक्षाएँ", writeReview: "अपनी समीक्षा लिखें", yourRating: "आपकी रेटिंग", shareExperience: "इस उत्पाद के साथ अपना अनुभव साझा करें…", savingReview: "समीक्षा सहेजी जा रही है…", submitReview: "समीक्षा जमा करें", reviewAfterDelivery: "रिटेलर द्वारा ऑर्डर डिलीवर चिह्नित करने के बाद आप समीक्षा दे सकते हैं।", loginToReview: "डिलीवरी के बाद समीक्षा देने के लिए ग्राहक के रूप में लॉगिन करें और उत्पाद खरीदें।", noProductReviews: "इस उत्पाद की अभी कोई समीक्षा नहीं है।", placeOrder: "अपना ऑर्डर दें", checkout: "चेकआउट", customerName: "ग्राहक का नाम", emailAddress: "ईमेल पता", phoneNumber: "फ़ोन नंबर", deliveryAddress: "डिलीवरी पता", items: "आइटम", savingOrder: "ऑर्डर सहेजा जा रहा है...", placeWhatsApp: "📱 WhatsApp पर ऑर्डर दें", closeCheckout: "चेकआउट बंद करें", closeProduct: "उत्पाद विवरण बंद करें"
+    },
+    ta: {
+      myAccount: "என் கணக்கு", customerSpace: "வாடிக்கையாளர் பகுதி", welcomeBack: "மீண்டும் வரவேற்கிறோம்", accountIntro: "நீங்கள் சேமித்த தயாரிப்புகளும் ஆர்டர்களும் இங்கே உள்ளன.", refreshAccount: "கணக்கைப் புதுப்பிக்கவும்", ordersSaved: "சேமித்த ஆர்டர்கள்", inProgress: "நடைபெறுகிறது", wishlist: "விருப்பப்பட்டியல்", myReviews: "என் மதிப்புரைகள்", trackOrders: "ஆர்டர்களைக் கண்காணிக்கவும்", orderHistory: "ஆர்டர் வரலாறு", loadingAccount: "கணக்கு விவரங்கள் ஏற்றப்படுகின்றன…", noOrdersProgress: "நடைபெறும் ஆர்டர்கள் இல்லை", noOrderHistory: "ஆர்டர் வரலாறு இன்னும் இல்லை", followOrderStatus: "ஆர்டர் செய்த பிறகு அதன் நிலையை இங்கே பார்க்கலாம்.", savedOrdersInfo: "உங்கள் கணக்கின் மூலம் செய்த ஆர்டர்கள் இங்கே சேமிக்கப்படும்.", browseProducts: "தயாரிப்புகளைப் பார்க்கவும்", cancelledOrder: "இந்த ஆர்டர் ரத்து செய்யப்பட்டது.", readyDispatched: "தயார் / அனுப்பப்பட்டது", delivery: "விநியோகம்", total: "மொத்தம்", statusTrackingInfo: "ஆர்டர் நிலையை விற்பனையாளர் புதுப்பிப்பார். WhatsApp செய்திகள் தனியாகத் தயாரிக்கப்படும்; அவை விற்பனையாளர் ஒப்புதலைத் தானாக உறுதிப்படுத்தாது.", emptyWishlist: "உங்கள் விருப்பப்பட்டியல் காலியாக உள்ளது", wishlistHint: "ஒரு தயாரிப்பை இங்கே சேமிக்க இதயக் குறியைத் தட்டவும்.", exploreProducts: "தயாரிப்புகளை ஆராயுங்கள்", noImage: "படம் இல்லை", viewProduct: "தயாரிப்பைப் பார்க்கவும்", remove: "நீக்கு", noReviews: "மதிப்புரைகள் இன்னும் இல்லை", reviewHint: "ஆர்டர் வழங்கப்பட்ட பிறகு அந்தத் தயாரிப்பைத் திறந்து மதிப்பீடும் மதிப்புரையும் அளிக்கவும்.", orderManagement: "ஆர்டர் மேலாண்மை", customerOrders: "வாடிக்கையாளர் ஆர்டர்கள்", reviewOrders: "உங்கள் கடையின் ஆர்டர்களைப் பார்த்து அவற்றின் நிலையைப் புதுப்பிக்கவும்.", refreshOrders: "ஆர்டர்களைப் புதுப்பிக்கவும்", retailerAnalytics: "விற்பனையாளர் பகுப்பாய்வு", storePerformance: "கடை செயல்திறன்", monitorPerformance: "உங்கள் கடையின் செயல்திறனையும் இருப்பையும் கண்காணிக்கவும்.", loading: "ஏற்றப்படுகிறது...", refresh: "புதுப்பிக்கவும்", alertThreshold: "இருப்பு இந்த அளவை அடையும்போது எச்சரிக்கவும்:", applyThreshold: "வரம்பைப் பயன்படுத்து", defaultUnits: "இயல்புநிலை: 5 அலகுகள்", totalProducts: "மொத்த தயாரிப்புகள்", inventoryUnits: "இருப்பு அலகுகள்", totalOrders: "மொத்த ஆர்டர்கள்", pendingOrders: "நிலுவை ஆர்டர்கள்", deliveredRevenue: "வழங்கிய வருவாய்", inventoryAlerts: "இருப்பு எச்சரிக்கைகள்", topSelling: "அதிகம் விற்பனையான தயாரிப்புகள்", noSalesData: "விற்பனைத் தரவு இன்னும் இல்லை.", sold: "விற்றது", smartInventory: "ஸ்மார்ட் இருப்பு எச்சரிக்கைகள்", productsNeedAttention: "தயாரிப்புகளுக்கு கவனம் தேவை.", sufficientStock: "அனைத்து தயாரிப்புகளுக்கும் போதுமான இருப்பு உள்ளது.", outOfStock: "இருப்பு இல்லை", lowStock: "குறைந்த இருப்பு", availableQuantity: "கிடைக்கும் அளவு:", analyticsUnavailable: "பகுப்பாய்வு இன்னும் கிடைக்கவில்லை. கடைத் தரவை ஏற்ற புதுப்பிக்கவும்.", loadingOrders: "ஆர்டர்கள் ஏற்றப்படுகின்றன…", noShopOrders: "உங்கள் கடைக்கு இன்னும் ஆர்டர்கள் வரவில்லை.", customerPhone: "வாடிக்கையாளர் தொலைபேசி:", chooseStatus: "அடுத்த நிலையைத் தேர்ந்தெடுக்கவும்…", updateStatus: "நிலையைப் புதுப்பிக்கவும்", cannotUpdate: "இந்த ஆர்டர் முடிந்துவிட்டது; இனி புதுப்பிக்க முடியாது.", myAccountNav: "என் கணக்கு", localRetailer: "உள்ளூர் விற்பனையாளர்", productAvailable: "பட்டியலிடப்பட்ட உள்ளூர் விற்பனையாளரிடம் தயாரிப்பு கிடைக்கிறது.", savedToWishlist: "♥ விருப்பப்பட்டியலில் சேமிக்கப்பட்டது", saveToWishlist: "♡ விருப்பப்பட்டியலில் சேமிக்கவும்", outOfStockButton: "இருப்பு இல்லை", addedToCart: "வண்டியில் சேர்க்கப்பட்டது ✓", addToCart: "வண்டியில் சேர்", ratingsReviews: "மதிப்பீடுகள் & மதிப்புரைகள்", average: "சராசரி", reviews: "மதிப்புரைகள்", writeReview: "உங்கள் மதிப்புரையை எழுதுங்கள்", yourRating: "உங்கள் மதிப்பீடு", shareExperience: "இந்த தயாரிப்பைப் பற்றிய உங்கள் அனுபவத்தைப் பகிரவும்…", savingReview: "மதிப்புரை சேமிக்கப்படுகிறது…", submitReview: "மதிப்புரையைச் சமர்ப்பிக்கவும்", reviewAfterDelivery: "இந்த தயாரிப்பு உள்ள ஆர்டர் வழங்கப்பட்டதாக விற்பனையாளர் குறித்த பிறகு மதிப்புரை அளிக்கலாம்.", loginToReview: "வழங்கிய பிறகு மதிப்புரை அளிக்க வாடிக்கையாளராக உள்நுழைந்து தயாரிப்பை வாங்கவும்.", noProductReviews: "இந்த தயாரிப்புக்கு இன்னும் மதிப்புரைகள் இல்லை.", placeOrder: "உங்கள் ஆர்டரைச் செய்யவும்", checkout: "செக்அவுட்", customerName: "வாடிக்கையாளர் பெயர்", emailAddress: "மின்னஞ்சல் முகவரி", phoneNumber: "தொலைபேசி எண்", deliveryAddress: "விநியோக முகவரி", items: "பொருட்கள்", savingOrder: "ஆர்டர் சேமிக்கப்படுகிறது...", placeWhatsApp: "📱 WhatsApp வழியாக ஆர்டர் செய்யவும்", closeCheckout: "செக்அவுட்டை மூடவும்", closeProduct: "தயாரிப்பு விவரங்களை மூடவும்"
+    },
+    kn: {
+      myAccount: "ನನ್ನ ಖಾತೆ", customerSpace: "ಗ್ರಾಹಕ ವಿಭಾಗ", welcomeBack: "ಮತ್ತೆ ಸ್ವಾಗತ", accountIntro: "ನೀವು ಉಳಿಸಿದ ಉತ್ಪನ್ನಗಳು ಮತ್ತು ಆರ್ಡರ್‌ಗಳು ಇಲ್ಲಿ ಇವೆ.", refreshAccount: "ಖಾತೆ ರಿಫ್ರೆಶ್ ಮಾಡಿ", ordersSaved: "ಉಳಿಸಿದ ಆರ್ಡರ್‌ಗಳು", inProgress: "ಪ್ರಗತಿಯಲ್ಲಿದೆ", wishlist: "ಇಷ್ಟಪಟ್ಟಿಗಳು", myReviews: "ನನ್ನ ವಿಮರ್ಶೆಗಳು", trackOrders: "ಆರ್ಡರ್‌ಗಳನ್ನು ಟ್ರ್ಯಾಕ್ ಮಾಡಿ", orderHistory: "ಆರ್ಡರ್ ಇತಿಹಾಸ", loadingAccount: "ನಿಮ್ಮ ಖಾತೆಯ ವಿವರಗಳು ಲೋಡ್ ಆಗುತ್ತಿವೆ…", noOrdersProgress: "ಪ್ರಗತಿಯಲ್ಲಿರುವ ಆರ್ಡರ್‌ಗಳಿಲ್ಲ", noOrderHistory: "ಇನ್ನೂ ಆರ್ಡರ್ ಇತಿಹಾಸವಿಲ್ಲ", followOrderStatus: "ಆರ್ಡರ್ ಮಾಡಿದಾಗ ಅದರ ಸ್ಥಿತಿಯನ್ನು ಇಲ್ಲಿ ನೋಡಬಹುದು.", savedOrdersInfo: "ನಿಮ್ಮ ಖಾತೆಯ ಮೂಲಕ ಮಾಡಿದ ಆರ್ಡರ್‌ಗಳು ಇಲ್ಲಿ ಉಳಿಸಲಾಗುತ್ತವೆ.", browseProducts: "ಉತ್ಪನ್ನಗಳನ್ನು ವೀಕ್ಷಿಸಿ", cancelledOrder: "ಈ ಆರ್ಡರ್ ರದ್ದಾಗಿದೆ.", readyDispatched: "ಸಿದ್ಧ / ಕಳುಹಿಸಲಾಗಿದೆ", delivery: "ವಿತರಣೆ", total: "ಒಟ್ಟು", statusTrackingInfo: "ಆರ್ಡರ್ ಸ್ಥಿತಿಯನ್ನು ಚಿಲ್ಲರೆ ವ್ಯಾಪಾರಿ ನವೀಕರಿಸುತ್ತಾರೆ. WhatsApp ಸಂದೇಶಗಳು ಪ್ರತ್ಯೇಕವಾಗಿ ಸಿದ್ಧವಾಗುತ್ತವೆ; ಅವು ವ್ಯಾಪಾರಿಯ ಸ್ವೀಕೃತಿಯನ್ನು ಸ್ವಯಂಚಾಲಿತವಾಗಿ ದೃಢೀಕರಿಸುವುದಿಲ್ಲ.", emptyWishlist: "ನಿಮ್ಮ ಇಷ್ಟಪಟ್ಟಿಗಳ ಪಟ್ಟಿ ಖಾಲಿಯಾಗಿದೆ", wishlistHint: "ಉತ್ಪನ್ನವನ್ನು ಇಲ್ಲಿ ಉಳಿಸಲು ಹೃದಯದ ಗುರುತನ್ನು ಒತ್ತಿರಿ.", exploreProducts: "ಉತ್ಪನ್ನಗಳನ್ನು ಅನ್ವೇಷಿಸಿ", noImage: "ಚಿತ್ರವಿಲ್ಲ", viewProduct: "ಉತ್ಪನ್ನ ವೀಕ್ಷಿಸಿ", remove: "ತೆಗೆದುಹಾಕಿ", noReviews: "ಇನ್ನೂ ವಿಮರ್ಶೆಗಳಿಲ್ಲ", reviewHint: "ಆರ್ಡರ್ ವಿತರಿಸಿದ ನಂತರ ಆ ಉತ್ಪನ್ನವನ್ನು ತೆರೆಯಿರಿ ಮತ್ತು ರೇಟಿಂಗ್ ಹಾಗೂ ವಿಮರ್ಶೆ ನೀಡಿ.", orderManagement: "ಆರ್ಡರ್ ನಿರ್ವಹಣೆ", customerOrders: "ಗ್ರಾಹಕರ ಆರ್ಡರ್‌ಗಳು", reviewOrders: "ನಿಮ್ಮ ಅಂಗಡಿಯ ಆರ್ಡರ್‌ಗಳನ್ನು ಪರಿಶೀಲಿಸಿ ಮತ್ತು ಸ್ಥಿತಿಯನ್ನು ನವೀಕರಿಸಿ.", refreshOrders: "ಆರ್ಡರ್‌ಗಳನ್ನು ರಿಫ್ರೆಶ್ ಮಾಡಿ", retailerAnalytics: "ಚಿಲ್ಲರೆ ವ್ಯಾಪಾರಿ ವಿಶ್ಲೇಷಣೆ", storePerformance: "ಅಂಗಡಿ ಕಾರ್ಯಕ್ಷಮತೆ", monitorPerformance: "ನಿಮ್ಮ ಅಂಗಡಿಯ ಕಾರ್ಯಕ್ಷಮತೆ ಮತ್ತು ದಾಸ್ತಾನು ಗಮನಿಸಿ.", loading: "ಲೋಡ್ ಆಗುತ್ತಿದೆ...", refresh: "ರಿಫ್ರೆಶ್", alertThreshold: "ದಾಸ್ತಾನು ಈ ಮಟ್ಟ ತಲುಪಿದಾಗ ಎಚ್ಚರಿಸಿ:", applyThreshold: "ಮಿತಿಯನ್ನು ಅನ್ವಯಿಸಿ", defaultUnits: "ಡೀಫಾಲ್ಟ್: 5 ಘಟಕಗಳು", totalProducts: "ಒಟ್ಟು ಉತ್ಪನ್ನಗಳು", inventoryUnits: "ದಾಸ್ತಾನು ಘಟಕಗಳು", totalOrders: "ಒಟ್ಟು ಆರ್ಡರ್‌ಗಳು", pendingOrders: "ಬಾಕಿ ಆರ್ಡರ್‌ಗಳು", deliveredRevenue: "ವಿತರಿಸಿದ ಆದಾಯ", inventoryAlerts: "ದಾಸ್ತಾನು ಎಚ್ಚರಿಕೆಗಳು", topSelling: "ಹೆಚ್ಚು ಮಾರಾಟವಾದ ಉತ್ಪನ್ನಗಳು", noSalesData: "ಇನ್ನೂ ಮಾರಾಟದ ಮಾಹಿತಿ ಲಭ್ಯವಿಲ್ಲ.", sold: "ಮಾರಾಟ", smartInventory: "ಸ್ಮಾರ್ಟ್ ದಾಸ್ತಾನು ಎಚ್ಚರಿಕೆಗಳು", productsNeedAttention: "ಉತ್ಪನ್ನಗಳಿಗೆ ಗಮನ ಅಗತ್ಯ.", sufficientStock: "ಎಲ್ಲಾ ಉತ್ಪನ್ನಗಳಿಗೆ ಸಾಕಷ್ಟು ದಾಸ್ತಾನು ಇದೆ.", outOfStock: "ಸ್ಟಾಕ್ ಇಲ್ಲ", lowStock: "ಕಡಿಮೆ ಸ್ಟಾಕ್", availableQuantity: "ಲಭ್ಯವಿರುವ ಪ್ರಮಾಣ:", analyticsUnavailable: "ವಿಶ್ಲೇಷಣೆ ಇನ್ನೂ ಲಭ್ಯವಿಲ್ಲ. ಅಂಗಡಿ ಡೇಟಾ ಲೋಡ್ ಮಾಡಲು ರಿಫ್ರೆಶ್ ಒತ್ತಿರಿ.", loadingOrders: "ಆರ್ಡರ್‌ಗಳು ಲೋಡ್ ಆಗುತ್ತಿವೆ…", noShopOrders: "ನಿಮ್ಮ ಅಂಗಡಿಗೆ ಇನ್ನೂ ಯಾವುದೇ ಆರ್ಡರ್‌ಗಳಿಲ್ಲ.", customerPhone: "ಗ್ರಾಹಕರ ಫೋನ್:", chooseStatus: "ಮುಂದಿನ ಸ್ಥಿತಿಯನ್ನು ಆಯ್ಕೆಮಾಡಿ…", updateStatus: "ಸ್ಥಿತಿಯನ್ನು ನವೀಕರಿಸಿ", cannotUpdate: "ಈ ಆರ್ಡರ್ ಪೂರ್ಣಗೊಂಡಿದೆ; ಇನ್ನು ನವೀಕರಿಸಲಾಗುವುದಿಲ್ಲ.", myAccountNav: "ನನ್ನ ಖಾತೆ", localRetailer: "ಸ್ಥಳೀಯ ಚಿಲ್ಲರೆ ವ್ಯಾಪಾರಿ", productAvailable: "ಪಟ್ಟಿಯಲ್ಲಿರುವ ಸ್ಥಳೀಯ ವ್ಯಾಪಾರಿಯ ಬಳಿ ಉತ್ಪನ್ನ ಲಭ್ಯವಿದೆ.", savedToWishlist: "♥ ಇಷ್ಟಪಟ್ಟಿಗಳಲ್ಲಿ ಉಳಿಸಲಾಗಿದೆ", saveToWishlist: "♡ ಇಷ್ಟಪಟ್ಟಿಗಳಲ್ಲಿ ಉಳಿಸಿ", outOfStockButton: "ಸ್ಟಾಕ್ ಇಲ್ಲ", addedToCart: "ಕಾರ್ಟ್‌ಗೆ ಸೇರಿಸಲಾಗಿದೆ ✓", addToCart: "ಕಾರ್ಟ್‌ಗೆ ಸೇರಿಸಿ", ratingsReviews: "ರೇಟಿಂಗ್‌ಗಳು ಮತ್ತು ವಿಮರ್ಶೆಗಳು", average: "ಸರಾಸರಿ", reviews: "ವಿಮರ್ಶೆಗಳು", writeReview: "ನಿಮ್ಮ ವಿಮರ್ಶೆ ಬರೆಯಿರಿ", yourRating: "ನಿಮ್ಮ ರೇಟಿಂಗ್", shareExperience: "ಈ ಉತ್ಪನ್ನದೊಂದಿಗೆ ನಿಮ್ಮ ಅನುಭವ ಹಂಚಿಕೊಳ್ಳಿ…", savingReview: "ವಿಮರ್ಶೆ ಉಳಿಸಲಾಗುತ್ತಿದೆ…", submitReview: "ವಿಮರ್ಶೆ ಸಲ್ಲಿಸಿ", reviewAfterDelivery: "ಈ ಉತ್ಪನ್ನವಿರುವ ಆರ್ಡರ್ ವಿತರಿಸಲಾಗಿದೆ ಎಂದು ವ್ಯಾಪಾರಿ ಗುರುತಿಸಿದ ನಂತರ ವಿಮರ್ಶೆ ಸಲ್ಲಿಸಬಹುದು.", loginToReview: "ವಿತರಣೆಯ ನಂತರ ವಿಮರ್ಶೆ ನೀಡಲು ಗ್ರಾಹಕರಾಗಿ ಲಾಗಿನ್ ಮಾಡಿ ಮತ್ತು ಉತ್ಪನ್ನ ಖರೀದಿಸಿ.", noProductReviews: "ಈ ಉತ್ಪನ್ನಕ್ಕೆ ಇನ್ನೂ ವಿಮರ್ಶೆಗಳಿಲ್ಲ.", placeOrder: "ನಿಮ್ಮ ಆರ್ಡರ್ ನೀಡಿ", checkout: "ಚೆಕ್ಔಟ್", customerName: "ಗ್ರಾಹಕರ ಹೆಸರು", emailAddress: "ಇಮೇಲ್ ವಿಳಾಸ", phoneNumber: "ಫೋನ್ ಸಂಖ್ಯೆ", deliveryAddress: "ವಿತರಣಾ ವಿಳಾಸ", items: "ವಸ್ತುಗಳು", savingOrder: "ಆರ್ಡರ್ ಉಳಿಸಲಾಗುತ್ತಿದೆ...", placeWhatsApp: "📱 WhatsApp ಮೂಲಕ ಆರ್ಡರ್ ಮಾಡಿ", closeCheckout: "ಚೆಕ್ಔಟ್ ಮುಚ್ಚಿ", closeProduct: "ಉತ್ಪನ್ನ ವಿವರಗಳನ್ನು ಮುಚ್ಚಿ"
+    },
+    ml: {
+      myAccount: "എന്റെ അക്കൗണ്ട്", customerSpace: "ഉപഭോക്തൃ വിഭാഗം", welcomeBack: "വീണ്ടും സ്വാഗതം", accountIntro: "നിങ്ങൾ സേവ് ചെയ്ത ഉൽപ്പന്നങ്ങളും ഓർഡറുകളും ഇവിടെയുണ്ട്.", refreshAccount: "അക്കൗണ്ട് പുതുക്കുക", ordersSaved: "സേവ് ചെയ്ത ഓർഡറുകൾ", inProgress: "പുരോഗതിയിൽ", wishlist: "വിഷ്‌ലിസ്റ്റ്", myReviews: "എന്റെ അവലോകനങ്ങൾ", trackOrders: "ഓർഡറുകൾ ട്രാക്ക് ചെയ്യുക", orderHistory: "ഓർഡർ ചരിത്രം", loadingAccount: "നിങ്ങളുടെ അക്കൗണ്ട് വിവരങ്ങൾ ലോഡ് ചെയ്യുന്നു…", noOrdersProgress: "പുരോഗതിയിലുള്ള ഓർഡറുകളില്ല", noOrderHistory: "ഓർഡർ ചരിത്രം ഇതുവരെ ഇല്ല", followOrderStatus: "ഓർഡർ നൽകിയാൽ അതിന്റെ നില ഇവിടെ പിന്തുടരാം.", savedOrdersInfo: "നിങ്ങളുടെ അക്കൗണ്ട് വഴി നൽകിയ ഓർഡറുകൾ ഇവിടെ സേവ് ചെയ്യും.", browseProducts: "ഉൽപ്പന്നങ്ങൾ കാണുക", cancelledOrder: "ഈ ഓർഡർ റദ്ദാക്കി.", readyDispatched: "തയ്യാർ / അയച്ചു", delivery: "ഡെലിവറി", total: "ആകെ", statusTrackingInfo: "ഓർഡറിന്റെ നില റീട്ടെയിലർ പുതുക്കും. WhatsApp സന്ദേശങ്ങൾ പ്രത്യേകം തയ്യാറാക്കുന്നതാണ്; അവ റീട്ടെയിലറുടെ അംഗീകാരം സ്വയമേവ സ്ഥിരീകരിക്കില്ല.", emptyWishlist: "നിങ്ങളുടെ വിഷ്‌ലിസ്റ്റ് ശൂന്യമാണ്", wishlistHint: "ഒരു ഉൽപ്പന്നം ഇവിടെ സേവ് ചെയ്യാൻ ഹൃദയ ചിഹ്നം അമർത്തുക.", exploreProducts: "ഉൽപ്പന്നങ്ങൾ പര്യവേക്ഷണം ചെയ്യുക", noImage: "ചിത്രമില്ല", viewProduct: "ഉൽപ്പന്നം കാണുക", remove: "നീക്കം ചെയ്യുക", noReviews: "അവലോകനങ്ങളൊന്നുമില്ല", reviewHint: "ഓർഡർ ഡെലിവർ ചെയ്തതായി അടയാളപ്പെടുത്തിയ ശേഷം ആ ഉൽപ്പന്നം തുറന്ന് റേറ്റിംഗും അവലോകനവും നൽകുക.", orderManagement: "ഓർഡർ മാനേജ്മെന്റ്", customerOrders: "ഉപഭോക്തൃ ഓർഡറുകൾ", reviewOrders: "നിങ്ങളുടെ കടയിലെ ഓർഡറുകൾ പരിശോധിച്ച് അവയുടെ നില പുതുക്കുക.", refreshOrders: "ഓർഡറുകൾ പുതുക്കുക", retailerAnalytics: "റീട്ടെയിലർ അനലിറ്റിക്സ്", storePerformance: "കടയുടെ പ്രകടനം", monitorPerformance: "നിങ്ങളുടെ കടയുടെ പ്രകടനവും സ്റ്റോക്കും നിരീക്ഷിക്കുക.", loading: "ലോഡ് ചെയ്യുന്നു...", refresh: "പുതുക്കുക", alertThreshold: "സ്റ്റോക്ക് ഈ നിലയിലെത്തുമ്പോൾ അറിയിക്കുക:", applyThreshold: "പരിധി പ്രയോഗിക്കുക", defaultUnits: "സ്ഥിരസ്ഥിതി: 5 യൂണിറ്റ്", totalProducts: "ആകെ ഉൽപ്പന്നങ്ങൾ", inventoryUnits: "സ്റ്റോക്ക് യൂണിറ്റുകൾ", totalOrders: "ആകെ ഓർഡറുകൾ", pendingOrders: "തീർപ്പാക്കാത്ത ഓർഡറുകൾ", deliveredRevenue: "ഡെലിവർ ചെയ്ത വരുമാനം", inventoryAlerts: "സ്റ്റോക്ക് മുന്നറിയിപ്പുകൾ", topSelling: "ഏറ്റവും കൂടുതൽ വിറ്റ ഉൽപ്പന്നങ്ങൾ", noSalesData: "വിൽപ്പന വിവരങ്ങൾ ഇതുവരെ ലഭ്യമല്ല.", sold: "വിറ്റു", smartInventory: "സ്മാർട്ട് സ്റ്റോക്ക് മുന്നറിയിപ്പുകൾ", productsNeedAttention: "ഉൽപ്പന്നങ്ങൾക്ക് ശ്രദ്ധ ആവശ്യമാണ്.", sufficientStock: "എല്ലാ ഉൽപ്പന്നങ്ങൾക്കും മതിയായ സ്റ്റോക്കുണ്ട്.", outOfStock: "സ്റ്റോക്ക് തീർന്നു", lowStock: "കുറഞ്ഞ സ്റ്റോക്ക്", availableQuantity: "ലഭ്യമായ അളവ്:", analyticsUnavailable: "അനലിറ്റിക്സ് ഇതുവരെ ലഭ്യമല്ല. കടയുടെ ഡാറ്റ ലോഡ് ചെയ്യാൻ പുതുക്കുക.", loadingOrders: "ഓർഡറുകൾ ലോഡ് ചെയ്യുന്നു…", noShopOrders: "നിങ്ങളുടെ കടയ്ക്ക് ഇതുവരെ ഓർഡറുകളൊന്നും ലഭിച്ചിട്ടില്ല.", customerPhone: "ഉപഭോക്താവിന്റെ ഫോൺ:", chooseStatus: "അടുത്ത നില തിരഞ്ഞെടുക്കുക…", updateStatus: "നില പുതുക്കുക", cannotUpdate: "ഈ ഓർഡർ പൂർത്തിയായി; ഇനി പുതുക്കാനാകില്ല.", myAccountNav: "എന്റെ അക്കൗണ്ട്", localRetailer: "പ്രാദേശിക റീട്ടെയിലർ", productAvailable: "പട്ടികപ്പെടുത്തിയ പ്രാദേശിക റീട്ടെയിലറുടെ പക്കൽ ഉൽപ്പന്നം ലഭ്യമാണ്.", savedToWishlist: "♥ വിഷ്‌ലിസ്റ്റിൽ സേവ് ചെയ്തു", saveToWishlist: "♡ വിഷ്‌ലിസ്റ്റിൽ സേവ് ചെയ്യുക", outOfStockButton: "സ്റ്റോക്ക് തീർന്നു", addedToCart: "കാർട്ടിൽ ചേർത്തു ✓", addToCart: "കാർട്ടിൽ ചേർക്കുക", ratingsReviews: "റേറ്റിംഗുകളും അവലോകനങ്ങളും", average: "ശരാശരി", reviews: "അവലോകനങ്ങൾ", writeReview: "നിങ്ങളുടെ അവലോകനം എഴുതുക", yourRating: "നിങ്ങളുടെ റേറ്റിംഗ്", shareExperience: "ഈ ഉൽപ്പന്നത്തെക്കുറിച്ചുള്ള അനുഭവം പങ്കിടുക…", savingReview: "അവലോകനം സേവ് ചെയ്യുന്നു…", submitReview: "അവലോകനം സമർപ്പിക്കുക", reviewAfterDelivery: "ഈ ഉൽപ്പന്നമുള്ള ഓർഡർ ഡെലിവർ ചെയ്തതായി റീട്ടെയിലർ അടയാളപ്പെടുത്തിയ ശേഷം അവലോകനം നൽകാം.", loginToReview: "ഡെലിവറിക്ക് ശേഷം അവലോകനം നൽകാൻ ഉപഭോക്താവായി ലോഗിൻ ചെയ്ത് ഉൽപ്പന്നം വാങ്ങുക.", noProductReviews: "ഈ ഉൽപ്പന്നത്തിന് ഇതുവരെ അവലോകനങ്ങളില്ല.", placeOrder: "നിങ്ങളുടെ ഓർഡർ നൽകുക", checkout: "ചെക്ക്ഔട്ട്", customerName: "ഉപഭോക്താവിന്റെ പേര്", emailAddress: "ഇമെയിൽ വിലാസം", phoneNumber: "ഫോൺ നമ്പർ", deliveryAddress: "ഡെലിവറി വിലാസം", items: "ഇനങ്ങൾ", savingOrder: "ഓർഡർ സേവ് ചെയ്യുന്നു...", placeWhatsApp: "📱 WhatsApp വഴി ഓർഡർ നൽകുക", closeCheckout: "ചെക്ക്ഔട്ട് അടയ്ക്കുക", closeProduct: "ഉൽപ്പന്ന വിവരങ്ങൾ അടയ്ക്കുക"
+    }
+  };
+
+  const t = { ...(translations[language] || translations.en), ...(featureTranslations[language] || featureTranslations.en) };
+
 
   // ===============================
   // VALIDATION HELPERS
@@ -1612,6 +1662,7 @@ const [isRetailerRegistering, setIsRetailerRegistering] = useState(false);
   const openCart = () => {
     setSelectedProduct(null);
     setLastAddedProductId(null);
+    setShowAccount(false);
     setShowCheckout(false);
     setShowCart(true);
   };
@@ -1639,54 +1690,28 @@ const [isRetailerRegistering, setIsRetailerRegistering] = useState(false);
     setShowCheckout(true);
   };
 
-  const placeOrderOnWhatsApp = () => {
+  const placeOrderOnWhatsApp = async () => {
+    if (isPlacingOrder) return;
+
     const name = checkoutName.trim();
     const email = checkoutEmail.trim();
     const phone = checkoutPhone.replace(/\D/g, "");
     const address = checkoutAddress.trim();
 
-    if (!name) {
-      alert("Customer name is required.");
+    if (!name || !isValidPersonName(name)) {
+      alert("Please enter a valid customer name.");
       return;
     }
-    if (!isValidPersonName(name)) {
-      alert(
-        "Customer name must contain 2 to 50 letters and may include spaces, apostrophes or hyphens."
-      );
-      return;
-    }
-    if (!email) {
-      alert("Email address is required.");
-      return;
-    }
-    if (!isValidEmail(email)) {
+    if (!email || !isValidEmail(email)) {
       alert("Please enter a valid email address.");
       return;
     }
-    if (!phone) {
-      alert("Phone number is required.");
+    if (!phone || !isValidIndianPhone(phone)) {
+      alert("Please enter a valid 10-digit Indian phone number starting with 6-9.");
       return;
     }
-    if (!isValidIndianPhone(phone)) {
-      alert(
-        "Please enter a valid 10-digit Indian phone number starting with 6-9."
-      );
-      return;
-    }
-    if (!address) {
-      alert("Delivery address is required.");
-      return;
-    }
-    if (address.length < 10 || address.length > 300) {
-      alert("Delivery address must contain 10 to 300 characters.");
-      return;
-    }
-    if (address.split(/\s+/).filter(Boolean).length < 3) {
-      alert("Please enter a complete delivery address.");
-      return;
-    }
-    if (!/[A-Za-z]/.test(address)) {
-      alert("Please enter a valid delivery address.");
+    if (address.length < 10 || address.length > 300 || address.split(/\s+/).filter(Boolean).length < 3 || !/[A-Za-z]/.test(address)) {
+      alert("Please enter a complete delivery address (10–300 characters).");
       return;
     }
     if (cart.length === 0) {
@@ -1694,97 +1719,417 @@ const [isRetailerRegistering, setIsRetailerRegistering] = useState(false);
       return;
     }
 
+    const token = localStorage.getItem("token");
+    if (!token || !user) {
+      alert("Please log in to your customer account before placing an order.");
+      return;
+    }
+
     const retailerGroups = cart.reduce((groups, item) => {
-      const productReference = products.find((product) => product.id === item.id) || item;
-      const retailerId = productReference.retailer_id || item.retailer_id || "unknown";
+      const productReference = products.find((product) => String(product.id) === String(item.id)) || item;
+      const retailerId = productReference.retailer_id || item.retailer_id;
       const whatsappNumber = productReference.whatsapp_number || item.whatsapp_number || "";
       const shopName = productReference.shop_name || item.shop_name || "Local Retailer";
+      const key = String(retailerId || "unknown");
 
-      if (!groups[retailerId]) {
-        groups[retailerId] = { retailerId, whatsappNumber, shopName, items: [] };
+      if (!groups[key]) {
+        groups[key] = { retailerId: key, whatsappNumber, shopName };
       }
-
-      groups[retailerId].items.push(item);
-      if (!groups[retailerId].whatsappNumber && whatsappNumber) {
-        groups[retailerId].whatsappNumber = whatsappNumber;
+      if (!groups[key].whatsappNumber && whatsappNumber) {
+        groups[key].whatsappNumber = whatsappNumber;
       }
       return groups;
     }, {});
 
     const groups = Object.values(retailerGroups);
-    const validGroups = groups.filter((group) =>
-      isValidWhatsAppNumber(group.whatsappNumber)
-    );
-
-    if (validGroups.length === 0) {
-      alert("Retailer WhatsApp number is not available for the products in your cart.");
+    if (groups.some((group) => !isValidWhatsAppNumber(group.whatsappNumber))) {
+      alert("Every retailer in your cart must have a valid WhatsApp number before checkout. Please remove products from a retailer without a valid number.");
       return;
     }
 
-    const missingGroups = groups.filter(
-      (group) => !isValidWhatsAppNumber(group.whatsappNumber)
-    );
-
-    if (missingGroups.length > 0) {
-      console.warn(
-        "Some retailers do not have valid WhatsApp numbers:",
-        missingGroups
-      );
-    }
-
-    const validatedGroups = validGroups.filter((group) =>
-      isValidWhatsAppNumber(group.whatsappNumber)
-    );
-
-    if (validatedGroups.length === 0) {
-      alert("No valid retailer WhatsApp number is available for this order.");
-      return;
-    }
-
-    let openedCount = 0;
-
-    validatedGroups.forEach((group) => {
-      const total = group.items.reduce(
-        (sum, item) => sum + Number(item.price || 0) * Number(item.quantity || 0),
-        0
-      );
-
-      const itemLines = group.items.map((item, index) => {
-        const itemTotal = Number(item.price || 0) * Number(item.quantity || 0);
-        return `${index + 1}. ${item.name} x ${item.quantity} = ₹${itemTotal.toFixed(2)}`;
-      });
-
-      const message = [
-        `Hello ${group.shopName},`,
-        "",
-        "I would like to place an order.",
-        "",
-        "Order Details:",
-        ...itemLines,
-        "",
-        `Total: ₹${total.toFixed(2)}`,
-        "",
-        "Customer Details:",
-        `Name: ${name}`,
-        `Email: ${email}`,
-        `Phone: ${phone}`,
-        `Delivery Address: ${address}`,
-        "",
-        "Sent from Smart Regional Catalogue."
-      ].join("\n");
-
-      const cleanWhatsAppNumber = String(group.whatsappNumber).replace(/\D/g, "");
-      const whatsappUrl = `https://wa.me/${cleanWhatsAppNumber}?text=${encodeURIComponent(message)}`;
-      window.open(whatsappUrl, "_blank", "noopener,noreferrer");
-      openedCount += 1;
+    // Open temporary tabs within the click event so browser pop-up blockers are less likely to block WhatsApp later.
+    const whatsappTabs = new Map();
+    groups.forEach((group) => {
+      const tab = window.open("about:blank", "_blank");
+      if (tab) whatsappTabs.set(String(group.retailerId), tab);
     });
 
-    if (openedCount > 0) {
+    setIsPlacingOrder(true);
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/orders`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          customer_name: name,
+          customer_email: email,
+          customer_phone: phone,
+          delivery_address: address,
+          items: cart.map((item) => ({
+            product_id: Number(item.id),
+            quantity: Number(item.quantity),
+          })),
+        }),
+      });
+
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        whatsappTabs.forEach((tab) => {
+          try { tab.close(); } catch (_) {}
+        });
+        alert(data.error || "We couldn't save your order. Please try again.");
+        return;
+      }
+
+      let openedCount = 0;
+      let blockedCount = 0;
+      for (const order of data.orders || []) {
+        const cleanWhatsAppNumber = String(order.whatsapp_number || "").replace(/\D/g, "");
+        if (!/^\d{10,15}$/.test(cleanWhatsAppNumber)) continue;
+
+        const itemLines = (order.items || []).map((item, index) => {
+          const lineTotal = Number(item.line_total ?? (Number(item.price || 0) * Number(item.quantity || 0)));
+          return `${index + 1}. ${item.name} x ${item.quantity} = ₹${lineTotal.toFixed(2)}`;
+        });
+
+        const message = [
+          `Hello ${order.shop_name || "Local Retailer"},`,
+          "",
+          "I would like to place an order through Smart Regional Catalogue.",
+          `Order ID: #${order.order_id}`,
+          "",
+          "Order Details:",
+          ...itemLines,
+          "",
+          `Total: ₹${Number(order.total_amount || 0).toFixed(2)}`,
+          "",
+          "Customer Details:",
+          `Name: ${name}`,
+          `Email: ${email}`,
+          `Phone: ${phone}`,
+          `Delivery Address: ${address}`,
+          "",
+          "Please confirm this order."
+        ].join("\n");
+
+        const whatsappUrl = `https://wa.me/${cleanWhatsAppNumber}?text=${encodeURIComponent(message)}`;
+        const tab = whatsappTabs.get(String(order.retailer_id));
+        if (tab) {
+          try {
+            tab.location.href = whatsappUrl;
+            tab.opener = null;
+            openedCount += 1;
+          } catch (error) {
+            blockedCount += 1;
+          }
+        } else {
+          const newTab = window.open(whatsappUrl, "_blank", "noopener,noreferrer");
+          if (newTab) openedCount += 1;
+          else blockedCount += 1;
+        }
+      }
+
       setCart([]);
       setShowCheckout(false);
       setShowCart(false);
-      alert("Order message prepared in WhatsApp for the retailer(s).");
+      if (blockedCount > 0 || openedCount === 0) {
+        alert(`Your order was saved to your account, but the browser blocked WhatsApp from opening. Please allow pop-ups and use the order details in your account to contact the retailer.`);
+      } else {
+        alert(`Your order was saved successfully! WhatsApp chat${openedCount === 1 ? " is" : "s are"} ready. Please press Send in each chat to notify the retailer.`);
+      }
+    } catch (error) {
+      console.error("Place order error:", error);
+      whatsappTabs.forEach((tab) => {
+        try { tab.close(); } catch (_) {}
+      });
+      alert("Unable to connect to the server. Your order has not been confirmed; please try again.");
+    } finally {
+      setIsPlacingOrder(false);
     }
+  };
+
+  // ===============================
+  // CUSTOMER ACCOUNT DATA
+  // ===============================
+
+  const loadAccountData = async (section = "all") => {
+    const token = localStorage.getItem("token");
+    if (!token || !user || retailer) return;
+
+    setAccountLoading(true);
+    setAccountError("");
+
+    const requestedSections = section === "all"
+      ? ["orders", "wishlist", "reviews"]
+      : [section === "wishlist" ? "wishlist" : section === "reviews" ? "reviews" : "orders"];
+
+    const endpointBySection = {
+      orders: "/api/orders",
+      wishlist: "/api/wishlist",
+      reviews: "/api/my-reviews",
+    };
+
+    try {
+      const responses = await Promise.all(requestedSections.map(async (key) => {
+        const response = await fetch(`${API_BASE_URL}${endpointBySection[key]}`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || `Unable to load ${key}.`);
+        return { key, data };
+      }));
+
+      for (const result of responses) {
+        if (result.key === "orders") setAccountOrders(Array.isArray(result.data) ? result.data : []);
+        if (result.key === "wishlist") setWishlistItems(Array.isArray(result.data) ? result.data : []);
+        if (result.key === "reviews") setMyReviews(Array.isArray(result.data) ? result.data : []);
+      }
+    } catch (error) {
+      console.error("Customer account load error:", error);
+      setAccountError(error.message || "Unable to load your account data.");
+    } finally {
+      setAccountLoading(false);
+    }
+  };
+
+  const openAccount = (tab = "track") => {
+    if (!user || retailer) {
+      setAuthMode("user");
+      setShowUserRegister(false);
+      setShowLogin(true);
+      alert(`${t.login} — ${t.myAccountNav}`);
+      return;
+    }
+    setShowCart(false);
+    setShowCheckout(false);
+    setSelectedProduct(null);
+    setShowAccount(true);
+    setAccountTab(tab);
+    loadAccountData("all");
+  };
+
+  const changeAccountTab = (tab) => {
+    setAccountTab(tab);
+    setAccountError("");
+    loadAccountData(tab);
+  };
+
+  const isProductWishlisted = (productId) =>
+    wishlistItems.some((item) => String(item.id) === String(productId));
+
+  const toggleWishlist = async (product) => {
+    if (!user || retailer) {
+      setAuthMode("user");
+      setShowUserRegister(false);
+      setShowLogin(true);
+      alert("Please log in as a customer to save products to your wishlist.");
+      return;
+    }
+
+    const token = localStorage.getItem("token");
+    if (!token) {
+      alert("Your login session has expired. Please log in again.");
+      return;
+    }
+
+    const alreadySaved = isProductWishlisted(product.id);
+    try {
+      const response = await fetch(
+        `${API_BASE_URL}/api/wishlist/${product.id}`,
+        {
+          method: alreadySaved ? "DELETE" : "POST",
+          headers: { Authorization: `Bearer ${token}` },
+        }
+      );
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "Unable to update wishlist.");
+
+      if (alreadySaved) {
+        setWishlistItems((items) => items.filter((item) => String(item.id) !== String(product.id)));
+      } else {
+        setWishlistItems((items) => items.some((item) => String(item.id) === String(product.id)) ? items : [{ ...product }, ...items]);
+      }
+    } catch (error) {
+      console.error("Wishlist update error:", error);
+      alert(error.message || "Unable to update wishlist.");
+    }
+  };
+
+  const loadRetailerOrders = async () => {
+    const token = localStorage.getItem("token");
+    if (!token || !retailer) return;
+    setRetailerOrdersLoading(true);
+    setRetailerOrdersError("");
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/retailer/orders`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "Unable to load retailer orders.");
+      setRetailerOrders(Array.isArray(data) ? data : []);
+    } catch (error) {
+      console.error("Retailer orders load error:", error);
+      setRetailerOrdersError(error.message || "Unable to load orders.");
+    } finally {
+      setRetailerOrdersLoading(false);
+    }
+  };
+
+const loadRetailerInsights = async (thresholdValue = inventoryThreshold) => {
+  const token = localStorage.getItem("token");
+
+  if (!token || !retailer) return;
+
+  const threshold = Number(thresholdValue);
+
+  if (!Number.isInteger(threshold) || threshold < 1 || threshold > 1000) {
+    setRetailerInsightsError("Threshold must be between 1 and 1000.");
+    return;
+  }
+
+  setRetailerInsightsLoading(true);
+  setRetailerInsightsError("");
+
+  try {
+    const headers = {
+      Authorization: `Bearer ${token}`,
+    };
+
+    const [analyticsResponse, alertsResponse] = await Promise.all([
+      fetch(
+        `${API_BASE_URL}/api/retailer/analytics?threshold=${threshold}`,
+        { headers }
+      ),
+      fetch(
+        `${API_BASE_URL}/api/retailer/inventory-alerts?threshold=${threshold}`,
+        { headers }
+      ),
+    ]);
+
+    const [analyticsData, alertsData] = await Promise.all([
+      analyticsResponse.json(),
+      alertsResponse.json(),
+    ]);
+
+    if (!analyticsResponse.ok) {
+      throw new Error(analyticsData.error || "Unable to load analytics.");
+    }
+
+    if (!alertsResponse.ok) {
+      throw new Error(alertsData.error || "Unable to load inventory alerts.");
+    }
+
+    setRetailerAnalytics(analyticsData);
+    setInventoryAlerts(
+      Array.isArray(alertsData.alerts) ? alertsData.alerts : []
+    );
+
+  } catch (error) {
+    console.error("Retailer insights error:", error);
+    setRetailerInsightsError(
+      error.message || "Unable to load retailer insights."
+    );
+
+  } finally {
+    setRetailerInsightsLoading(false);
+  }
+};
+
+  const nextStatusesForOrder = (status) => ({
+    placed: ["accepted", "cancelled"],
+    accepted: ["preparing", "cancelled"],
+    preparing: ["ready_for_pickup", "dispatched", "cancelled"],
+    ready_for_pickup: ["delivered", "cancelled"],
+    dispatched: ["delivered"],
+    delivered: [],
+    cancelled: [],
+  }[status] || []);
+
+  const orderStatusLabel = (status) => {
+    const labels = {
+      en: { placed: "Order placed", accepted: "Accepted", preparing: "Preparing", ready_for_pickup: "Ready for pickup", dispatched: "Dispatched", delivered: "Delivered", cancelled: "Cancelled" },
+      te: { placed: "ఆర్డర్ చేయబడింది", accepted: "ఆమోదించబడింది", preparing: "సిద్ధం చేస్తున్నారు", ready_for_pickup: "తీసుకెళ్లడానికి సిద్ధం", dispatched: "పంపబడింది", delivered: "డెలివరీ అయింది", cancelled: "రద్దు చేయబడింది" },
+      hi: { placed: "ऑर्डर दिया गया", accepted: "स्वीकृत", preparing: "तैयार किया जा रहा है", ready_for_pickup: "ले जाने के लिए तैयार", dispatched: "भेज दिया गया", delivered: "डिलीवर हो गया", cancelled: "रद्द किया गया" },
+      ta: { placed: "ஆர்டர் செய்யப்பட்டது", accepted: "ஏற்கப்பட்டது", preparing: "தயாராகிறது", ready_for_pickup: "பெற்றுச் செல்லத் தயார்", dispatched: "அனுப்பப்பட்டது", delivered: "வழங்கப்பட்டது", cancelled: "ரத்து செய்யப்பட்டது" },
+      kn: { placed: "ಆರ್ಡರ್ ಮಾಡಲಾಗಿದೆ", accepted: "ಸ್ವೀಕರಿಸಲಾಗಿದೆ", preparing: "ಸಿದ್ಧಪಡಿಸಲಾಗುತ್ತಿದೆ", ready_for_pickup: "ತೆಗೆದುಕೊಂಡು ಹೋಗಲು ಸಿದ್ಧ", dispatched: "ಕಳುಹಿಸಲಾಗಿದೆ", delivered: "ವಿತರಿಸಲಾಗಿದೆ", cancelled: "ರದ್ದುಗೊಳಿಸಲಾಗಿದೆ" },
+      ml: { placed: "ഓർഡർ ചെയ്തു", accepted: "അംഗീകരിച്ചു", preparing: "തയ്യാറാക്കുന്നു", ready_for_pickup: "എടുത്തുകൊണ്ടുപോകാൻ തയ്യാർ", dispatched: "അയച്ചു", delivered: "വിതരിച്ചു", cancelled: "റദ്ദാക്കി" }
+    };
+    return labels[language]?.[status] || String(status || "Unknown").replace(/_/g, " ");
+  };
+
+  const updateRetailerOrderStatus = async (orderId) => {
+    const status = retailerStatusSelections[orderId];
+    if (!status) {
+      alert("Choose a new status first.");
+      return;
+    }
+    const token = localStorage.getItem("token");
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/retailer/orders/${orderId}/status`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ status }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "Unable to update order status.");
+      setRetailerStatusSelections((current) => {
+        const next = { ...current };
+        delete next[orderId];
+        return next;
+      });
+      await loadRetailerInsights();
+      alert("Order status updated successfully.");
+    } catch (error) {
+      console.error("Retailer order status update error:", error);
+      alert(error.message || "Unable to update order status.");
+    }
+  };
+
+  const submitProductReview = async () => {
+    if (!selectedProduct || !user || retailer) {
+      alert("Please log in as a customer to submit a review.");
+      return;
+    }
+    if (reviewText.trim().length < 2) {
+      alert("Please write at least 2 characters in your review.");
+      return;
+    }
+    const token = localStorage.getItem("token");
+    setSavingReview(true);
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/products/${selectedProduct.id}/reviews`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ rating: Number(reviewRating), review_text: reviewText.trim() }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "Unable to save your review.");
+      setReviewText("");
+      await loadAccountData("reviews");
+      const reviewResponse = await fetch(`${API_BASE_URL}/api/products/${selectedProduct.id}/reviews`);
+      const reviewData = await reviewResponse.json().catch(() => ({}));
+      if (reviewResponse.ok) setProductReviewSummary(reviewData);
+      alert("Your review has been saved.");
+    } catch (error) {
+      console.error("Review submission error:", error);
+      alert(error.message || "Unable to save your review.");
+    } finally {
+      setSavingReview(false);
+    }
+  };
+
+  const formatOrderDate = (value) => {
+    if (!value) return "Date unavailable";
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString();
   };
 
   // ===============================
@@ -1797,7 +2142,7 @@ const [isRetailerRegistering, setIsRetailerRegistering] = useState(false);
     localStorage.removeItem("user");
     setRetailer(null); setUser(null); setIsLoggedIn(false);
     setRetailerProducts([]); setShowProductForm(false); setEditingProductId(null);
-    setShowLogin(false); setShowUserRegister(false);
+    setShowLogin(false); setShowUserRegister(false); setShowAccount(false);
     setEmail(""); setPassword(""); setUserName(""); setUserEmail(""); setUserPassword("");
     setProductForm({ name: "", description: "", price: "", category: "", image_url: "", stock: "" });
   };
@@ -1863,11 +2208,46 @@ const [isRetailerRegistering, setIsRetailerRegistering] = useState(false);
   // LOAD RETAILER PRODUCTS
   // ===============================
 
+ useEffect(() => {
+  if (retailer) {
+    fetchRetailerProducts();
+    loadRetailerOrders();
+    loadRetailerInsights();
+  } else {
+    setRetailerOrders([]);
+    setRetailerAnalytics(null);
+    setInventoryAlerts([]);
+  }
+}, [retailer]);
+
   useEffect(() => {
-    if (retailer) {
-      fetchRetailerProducts();
+    if (user && !retailer) {
+      loadAccountData("all");
+    } else {
+      setAccountOrders([]);
+      setWishlistItems([]);
+      setMyReviews([]);
     }
-  }, [retailer]);
+  }, [user, retailer]);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!selectedProduct?.id) {
+      setProductReviewSummary({ average_rating: 0, review_count: 0, reviews: [] });
+      return undefined;
+    }
+    fetch(`${API_BASE_URL}/api/products/${selectedProduct.id}/reviews`)
+      .then(async (response) => {
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || "Unable to load product reviews.");
+        if (!cancelled) setProductReviewSummary(data);
+      })
+      .catch((error) => {
+        console.error("Product review load error:", error);
+        if (!cancelled) setProductReviewSummary({ average_rating: 0, review_count: 0, reviews: [] });
+      });
+    return () => { cancelled = true; };
+  }, [selectedProduct?.id]);
 
   // ===============================
   // UPDATE ERROR MESSAGE LANGUAGE
@@ -2146,15 +2526,15 @@ const [isRetailerRegistering, setIsRetailerRegistering] = useState(false);
 
           {!isRetailerLoggedIn && (
             <>
-              <a href="#home" onClick={() => setShowCart(false)}>
+              <a href="#home" onClick={() => { setShowCart(false); setShowAccount(false); }}>
                 {t.home}
               </a>
 
-              <a href="#products" onClick={() => setShowCart(false)}>
+              <a href="#products" onClick={() => { setShowCart(false); setShowAccount(false); }}>
                 {t.products}
               </a>
 
-              <a href="#about" onClick={() => setShowCart(false)}>
+              <a href="#about" onClick={() => { setShowCart(false); setShowAccount(false); }}>
                 {t.about}
               </a>
             </>
@@ -2171,14 +2551,24 @@ const [isRetailerRegistering, setIsRetailerRegistering] = useState(false);
           )}
 
           {isUserLoggedIn && !retailer && (
-            <button
-              type="button"
-              className="login-button"
-              onClick={openCart}
-              style={{ whiteSpace: "nowrap" }}
-            >
-              🛒 {t.cart || "Cart"} ({getCartItemCount()})
-            </button>
+            <>
+              <button
+                type="button"
+                className="login-button"
+                onClick={() => openAccount("track")}
+                style={{ whiteSpace: "nowrap" }}
+              >
+                👤 {t.myAccountNav}
+              </button>
+              <button
+                type="button"
+                className="login-button"
+                onClick={openCart}
+                style={{ whiteSpace: "nowrap" }}
+              >
+                🛒 {t.cart || "Cart"} ({getCartItemCount()})
+              </button>
+            </>
           )}
 
           {/* LANGUAGE SELECTOR */}
@@ -2497,6 +2887,100 @@ const [isRetailerRegistering, setIsRetailerRegistering] = useState(false);
       )}
 
       {/* ===============================
+          CUSTOMER MY ACCOUNT
+      =============================== */}
+      {showAccount && isUserLoggedIn && !retailer && (
+        <section style={{ minHeight: "75vh", padding: "44px 7%", background: darkMode ? "#111111" : "#f8f7f4", color: darkMode ? "#f5f5f5" : "#222222" }}>
+          <div style={{ maxWidth: "1150px", margin: "0 auto" }}>
+            <p style={{ color: darkMode ? "#d49a6a" : "#8b4513", letterSpacing: "3px", fontSize: "12px", fontWeight: 700, marginBottom: "9px" }}>{t.customerSpace}</p>
+            <div style={{ display: "flex", justifyContent: "space-between", gap: "16px", alignItems: "center", flexWrap: "wrap", marginBottom: "22px" }}>
+              <div>
+                <h1 style={{ fontSize: "clamp(30px, 4vw, 42px)", marginBottom: "8px" }}>{t.myAccount}</h1>
+                <p style={{ color: darkMode ? "#b8b8b8" : "#666666" }}>{t.welcomeBack}, {user?.name || "Customer"}. {t.accountIntro}</p>
+              </div>
+              <button type="button" className="login-button" onClick={() => loadAccountData("all")}>↻ {t.refreshAccount}</button>
+            </div>
+
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: "12px", marginBottom: "22px" }}>
+              {[
+                { label: t.ordersSaved, value: accountOrders.length, symbol: "📦" },
+                { label: t.inProgress, value: accountOrders.filter((order) => !["delivered", "cancelled"].includes(order.status)).length, symbol: "🚚" },
+                { label: t.wishlist, value: wishlistItems.length, symbol: "♡" },
+                { label: t.myReviews, value: myReviews.length, symbol: "★" },
+              ].map((metric) => (
+                <div key={metric.label} style={{ padding: "18px", borderRadius: "14px", border: `1px solid ${darkMode ? "#383838" : "#dddddd"}`, background: darkMode ? "#1c1c1c" : "#ffffff" }}>
+                  <p style={{ fontSize: "23px", marginBottom: "7px" }}>{metric.symbol} <strong>{metric.value}</strong></p>
+                  <p style={{ color: darkMode ? "#b8b8b8" : "#666666", fontSize: "13px" }}>{metric.label}</p>
+                </div>
+              ))}
+            </div>
+
+            <div role="tablist" aria-label="Customer account sections" style={{ display: "flex", flexWrap: "wrap", gap: "9px", paddingBottom: "18px", borderBottom: `1px solid ${darkMode ? "#383838" : "#dddddd"}`, marginBottom: "22px" }}>
+              {[
+                { id: "track", label: t.trackOrders },
+                { id: "history", label: t.orderHistory },
+                { id: "wishlist", label: `♡ ${t.wishlist}` },
+                { id: "reviews", label: `★ ${t.myReviews}` },
+              ].map((tab) => (
+                <button key={tab.id} type="button" role="tab" aria-selected={accountTab === tab.id} onClick={() => changeAccountTab(tab.id)} style={{ padding: "10px 15px", borderRadius: "9px", border: `1px solid ${accountTab === tab.id ? (darkMode ? "#d49a6a" : "#8b4513") : (darkMode ? "#383838" : "#dddddd")}`, background: accountTab === tab.id ? (darkMode ? "#382a20" : "#ead9c5") : (darkMode ? "#1c1c1c" : "#ffffff"), color: darkMode ? "#f5f5f5" : "#222222", cursor: "pointer", fontWeight: accountTab === tab.id ? 700 : 500 }}>{tab.label}</button>
+              ))}
+            </div>
+
+            {accountError && <p role="alert" style={{ padding: "12px 14px", marginBottom: "16px", borderRadius: "9px", color: darkMode ? "#ffb4b4" : "#9f2020", background: darkMode ? "#351c1c" : "#fdeaea" }}>{accountError}</p>}
+            {accountLoading && <p style={{ padding: "12px 0", color: darkMode ? "#b8b8b8" : "#666666" }}>{t.loadingAccount}</p>}
+
+            {!accountLoading && (accountTab === "track" || accountTab === "history") && (
+              (() => {
+                const shownOrders = accountTab === "track"
+                  ? accountOrders.filter((order) => !["delivered", "cancelled"].includes(order.status))
+                  : accountOrders;
+                if (!shownOrders.length) return <div style={{ padding: "34px 20px", textAlign: "center", borderRadius: "14px", border: `1px dashed ${darkMode ? "#383838" : "#cccccc"}` }}><h3 style={{ marginBottom: "8px" }}>{accountTab === "track" ? t.noOrdersProgress : t.noOrderHistory}</h3><p style={{ color: darkMode ? "#b8b8b8" : "#666666", marginBottom: "16px" }}>{accountTab === "track" ? t.followOrderStatus : t.savedOrdersInfo}</p><button type="button" className="hero-button" onClick={() => { setShowAccount(false); document.getElementById("products")?.scrollIntoView({ behavior: "smooth" }); }}>{t.browseProducts}</button></div>;
+                return <div style={{ display: "grid", gap: "15px" }}>
+                  {shownOrders.map((order) => (
+                    <article key={order.order_id} style={{ border: `1px solid ${darkMode ? "#383838" : "#dddddd"}`, borderRadius: "14px", padding: "20px", background: darkMode ? "#1c1c1c" : "#ffffff" }}>
+                      <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "start", gap: "14px", marginBottom: "14px" }}>
+                        <div><h3 style={{ marginBottom: "6px" }}>Order #{order.order_id}</h3><p style={{ color: darkMode ? "#b8b8b8" : "#666666", fontSize: "13px" }}>{formatOrderDate(order.created_at)} · {order.shop_name}</p></div>
+                        <span style={{ padding: "7px 11px", borderRadius: "99px", fontSize: "12px", fontWeight: 700, background: order.status === "delivered" ? (darkMode ? "#17351e" : "#e3f5e7") : order.status === "cancelled" ? (darkMode ? "#3a2020" : "#fdeaea") : (darkMode ? "#382a20" : "#fff0db"), color: order.status === "delivered" ? (darkMode ? "#a8e6b2" : "#216a31") : order.status === "cancelled" ? (darkMode ? "#ffb4b4" : "#a62323") : (darkMode ? "#f0c59c" : "#8b4513") }}>{orderStatusLabel(order.status)}</span>
+                      </div>
+                      {order.status === "cancelled" ? (
+                        <p style={{ marginBottom: "15px", padding: "10px 12px", borderRadius: "8px", background: darkMode ? "#3a2020" : "#fdeaea", color: darkMode ? "#ffb4b4" : "#a62323" }}>{t.cancelledOrder}</p>
+                      ) : (
+                        <div aria-label="Order progress" style={{ display: "grid", gridTemplateColumns: "repeat(5, minmax(0, 1fr))", gap: "6px", marginBottom: "17px" }}>
+                          {["placed", "accepted", "preparing", "handoff", "delivered"].map((stage, index) => {
+                            const currentIndex = order.status === "delivered" ? 4 : ["ready_for_pickup", "dispatched"].includes(order.status) ? 3 : Math.max(0, ["placed", "accepted", "preparing"].indexOf(order.status));
+                            const complete = index <= currentIndex;
+                            const label = stage === "handoff" ? t.readyDispatched : orderStatusLabel(stage);
+                            return <div key={stage} style={{ textAlign: "center", minWidth: 0 }}><div style={{ height: "5px", borderRadius: "99px", marginBottom: "7px", background: complete ? (darkMode ? "#d49a6a" : "#8b4513") : (darkMode ? "#383838" : "#e5e5e5") }} /><span style={{ display: "block", fontSize: "11px", lineHeight: 1.35, color: complete ? (darkMode ? "#f0c59c" : "#8b4513") : (darkMode ? "#888888" : "#999999") }}>{label}</span></div>;
+                          })}
+                        </div>
+                      )}
+                      <div style={{ display: "grid", gap: "8px", marginBottom: "13px" }}>
+                        {(order.items || []).map((item) => <div key={`${order.order_id}-${item.product_id}`} style={{ display: "flex", justifyContent: "space-between", gap: "10px", flexWrap: "wrap", color: darkMode ? "#e8e8e8" : "#333333" }}><span>{item.name} × {item.quantity}</span><strong>₹{Number(item.line_total ?? Number(item.price || 0) * Number(item.quantity || 0)).toFixed(2)}</strong></div>)}
+                      </div>
+                      <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", gap: "12px", paddingTop: "13px", borderTop: `1px solid ${darkMode ? "#383838" : "#eeeeee"}` }}><span style={{ color: darkMode ? "#b8b8b8" : "#666666", fontSize: "13px" }}>{t.delivery}: {order.delivery_address}</span><strong>{t.total}: ₹{Number(order.total_amount || 0).toFixed(2)}</strong></div>
+                      <p style={{ marginTop: "13px", color: darkMode ? "#b8b8b8" : "#666666", fontSize: "13px" }}>{t.statusTrackingInfo}</p>
+                    </article>
+                  ))}
+                </div>;
+              })()
+            )}
+
+            {!accountLoading && accountTab === "wishlist" && (
+              wishlistItems.length === 0
+                ? <div style={{ padding: "34px 20px", textAlign: "center", borderRadius: "14px", border: `1px dashed ${darkMode ? "#383838" : "#cccccc"}` }}><h3 style={{ marginBottom: "8px" }}>{t.emptyWishlist}</h3><p style={{ color: darkMode ? "#b8b8b8" : "#666666", marginBottom: "16px" }}>{t.wishlistHint}</p><button type="button" className="hero-button" onClick={() => { setShowAccount(false); document.getElementById("products")?.scrollIntoView({ behavior: "smooth" }); }}>{t.exploreProducts}</button></div>
+                : <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "16px" }}>{wishlistItems.map((product) => <article key={product.id} style={{ border: `1px solid ${darkMode ? "#383838" : "#dddddd"}`, borderRadius: "14px", overflow: "hidden", background: darkMode ? "#1c1c1c" : "#ffffff" }}>{product.image_url ? <img src={product.image_url} alt={product.name} style={{ width: "100%", height: "160px", objectFit: "cover", background: darkMode ? "#252525" : "#f0eee9" }} onError={(e) => { e.currentTarget.style.display = "none"; }} /> : <div style={{ height: "120px", display: "grid", placeItems: "center", background: darkMode ? "#252525" : "#f0eee9" }}>{t.noImage}</div>}<div style={{ padding: "15px" }}><p style={{ color: darkMode ? "#d49a6a" : "#8b4513", fontSize: "11px", letterSpacing: "1px", marginBottom: "7px" }}>{product.category}</p><h3 style={{ marginBottom: "7px" }}>{product.name}</h3><p style={{ color: darkMode ? "#b8b8b8" : "#666666", fontSize: "13px", minHeight: "34px" }}>{product.shop_name}</p><strong style={{ display: "block", margin: "10px 0 13px" }}>₹{Number(product.price || 0).toFixed(2)}</strong><div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}><button type="button" className="hero-button" style={{ border: "none", cursor: "pointer" }} onClick={() => { const match = products.find((entry) => String(entry.id) === String(product.id)) || product; setShowAccount(false); handleViewProduct(match); }}>{t.viewProduct}</button><button type="button" className="login-button" onClick={() => toggleWishlist(product)}>{t.remove} ♥</button></div></div></article>)}</div>
+            )}
+
+            {!accountLoading && accountTab === "reviews" && (
+              myReviews.length === 0
+                ? <div style={{ padding: "34px 20px", textAlign: "center", borderRadius: "14px", border: `1px dashed ${darkMode ? "#383838" : "#cccccc"}` }}><h3 style={{ marginBottom: "8px" }}>{t.noReviews}</h3><p style={{ color: darkMode ? "#b8b8b8" : "#666666" }}>{t.reviewHint}</p></div>
+                : <div style={{ display: "grid", gap: "14px" }}>{myReviews.map((review) => <article key={review.id} style={{ border: `1px solid ${darkMode ? "#383838" : "#dddddd"}`, borderRadius: "14px", padding: "18px", background: darkMode ? "#1c1c1c" : "#ffffff" }}><div style={{ display: "flex", justifyContent: "space-between", gap: "10px", flexWrap: "wrap" }}><h3>{review.product_name}</h3><span style={{ color: "#d49a00", letterSpacing: "2px" }}>{"★".repeat(Number(review.rating))}{"☆".repeat(5 - Number(review.rating))}</span></div><p style={{ margin: "9px 0", lineHeight: 1.6 }}>{review.review_text}</p><p style={{ color: darkMode ? "#b8b8b8" : "#666666", fontSize: "12px" }}>{formatOrderDate(review.updated_at || review.created_at)}</p><button type="button" className="login-button" style={{ marginTop: "12px" }} onClick={() => { const match = products.find((entry) => String(entry.id) === String(review.product_id)); if (match) { setShowAccount(false); handleViewProduct(match); } }}>{t.viewProduct}</button></article>)}</div>
+            )}
+          </div>
+        </section>
+      )}
+
+      {/* ===============================
           RETAILER DASHBOARD
       =============================== */}
 
@@ -2544,6 +3028,335 @@ const [isRetailerRegistering, setIsRetailerRegistering] = useState(false);
               </p>
 
             </div>
+
+            {/* ===============================
+                CUSTOMER ORDERS FOR THIS RETAILER
+            =============================== */}
+            <section style={{ margin: "0 0 44px", padding: "24px", border: `1px solid ${darkMode ? "#383838" : "#dddddd"}`, borderRadius: "16px", background: darkMode ? "#1c1c1c" : "#ffffff", color: darkMode ? "#f5f5f5" : "#222222" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "15px", flexWrap: "wrap", marginBottom: "18px" }}>
+                <div><p className="dashboard-label">{t.orderManagement}</p><h2 style={{ fontSize: "28px" }}>{t.customerOrders}</h2><p style={{ color: darkMode ? "#b8b8b8" : "#666666", marginTop: "6px" }}>{t.reviewOrders}</p></div>
+                <button type="button" className="login-button" onClick={loadRetailerOrders}>↻ {t.refreshOrders}</button>
+              </div>
+
+{/* ======================================
+    RETAILER ANALYTICS DASHBOARD
+====================================== */}
+
+<section
+  style={{
+    marginBottom: "35px",
+    padding: "24px",
+    borderRadius: "16px",
+    border: `1px solid ${darkMode ? "#383838" : "#dddddd"}`,
+    background: darkMode ? "#1c1c1c" : "#ffffff",
+    color: darkMode ? "#f5f5f5" : "#222222"
+  }}
+>
+  <div
+    style={{
+      display: "flex",
+      justifyContent: "space-between",
+      alignItems: "center",
+      flexWrap: "wrap",
+      gap: "15px",
+      marginBottom: "22px"
+    }}
+  >
+    <div>
+      <p className="dashboard-label">{t.storePerformance}</p>
+      <h2 style={{ fontSize: "28px" }}>
+        {t.retailerAnalytics}
+      </h2>
+      <p style={{ color: darkMode ? "#b8b8b8" : "#666666", marginTop: "6px" }}>
+        {t.monitorPerformance}
+      </p>
+    </div>
+
+    <button
+      type="button"
+      className="login-button"
+      onClick={() => loadRetailerInsights(Number(inventoryThreshold))}
+      disabled={retailerInsightsLoading}
+    >
+      {retailerInsightsLoading ? t.loading : `↻ ${t.refresh}`}
+    </button>
+  </div>
+
+  {/* INVENTORY ALERT THRESHOLD */}
+
+  <div
+    style={{
+      display: "flex",
+      alignItems: "center",
+      gap: "12px",
+      flexWrap: "wrap",
+      marginBottom: "22px"
+    }}
+  >
+    <label htmlFor="inventoryThreshold">
+      {t.alertThreshold}
+    </label>
+
+    <input
+      id="inventoryThreshold"
+      type="number"
+      min="1"
+      max="1000"
+      value={inventoryThreshold}
+      onChange={(e) => setInventoryThreshold(e.target.value)}
+      style={{
+        width: "90px",
+        padding: "10px",
+        borderRadius: "8px",
+        border: `1px solid ${darkMode ? "#555" : "#ccc"}`,
+        background: darkMode ? "#252525" : "#ffffff",
+        color: darkMode ? "#ffffff" : "#222222"
+      }}
+    />
+
+    <button
+      type="button"
+      className="add-product-button"
+      onClick={() => loadRetailerInsights(Number(inventoryThreshold))}
+    >
+      {t.applyThreshold}
+    </button>
+
+    <span style={{ color: darkMode ? "#b8b8b8" : "#666", fontSize: "12px" }}>
+      {t.defaultUnits}
+    </span>
+  </div>
+
+  {/* ERROR MESSAGE */}
+
+  {retailerInsightsError && (
+    <p style={{ color: "#e05a5a", marginBottom: "15px" }}>
+      {retailerInsightsError}
+    </p>
+  )}
+
+  {/* ANALYTICS CARDS */}
+
+  {retailerAnalytics && (
+    <>
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))",
+          gap: "15px",
+          marginBottom: "25px"
+        }}
+      >
+        {[
+          {
+            label: t.totalProducts,
+            value: retailerAnalytics.total_products,
+            icon: "📦"
+          },
+          {
+            label: t.inventoryUnits,
+            value: retailerAnalytics.total_inventory_units,
+            icon: "🏷️"
+          },
+          {
+            label: t.totalOrders,
+            value: retailerAnalytics.total_orders,
+            icon: "🛒"
+          },
+          {
+            label: t.pendingOrders,
+            value: retailerAnalytics.pending_orders,
+            icon: "⏳"
+          },
+          {
+            label: t.deliveredRevenue,
+            value: `₹${Number(retailerAnalytics.delivered_revenue || 0).toFixed(2)}`,
+            icon: "💰"
+          },
+          {
+            label: t.inventoryAlerts,
+            value: Number(retailerAnalytics.low_stock_products || 0) +
+              Number(retailerAnalytics.out_of_stock_products || 0),
+            icon: "⚠️"
+          }
+        ].map((metric) => (
+          <article
+            key={metric.label}
+            style={{
+              padding: "20px",
+              borderRadius: "12px",
+              background: darkMode ? "#252525" : "#f8f7f4",
+              border: `1px solid ${darkMode ? "#383838" : "#eeeeee"}`
+            }}
+          >
+            <p style={{ fontSize: "23px", marginBottom: "10px" }}>
+              {metric.icon}
+            </p>
+
+            <h3 style={{ fontSize: "24px", marginBottom: "6px" }}>
+              {metric.value}
+            </h3>
+
+            <p style={{ color: darkMode ? "#b8b8b8" : "#666", fontSize: "13px" }}>
+              {metric.label}
+            </p>
+          </article>
+        ))}
+      </div>
+
+      {/* TOP SELLING PRODUCTS + INVENTORY ALERTS */}
+
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))",
+          gap: "20px"
+        }}
+      >
+        {/* TOP SELLING PRODUCTS */}
+
+        <article
+          style={{
+            padding: "20px",
+            borderRadius: "12px",
+            background: darkMode ? "#252525" : "#f8f7f4"
+          }}
+        >
+          <h3 style={{ marginBottom: "18px" }}>
+            🏆 {t.topSelling}
+          </h3>
+
+          {(retailerAnalytics.top_products || []).length === 0 ? (
+            <p style={{ color: darkMode ? "#b8b8b8" : "#666" }}>
+              {t.noSalesData}
+            </p>
+          ) : (
+            retailerAnalytics.top_products.map((product) => {
+              const maxUnits = Math.max(
+                1,
+                Number(retailerAnalytics.top_products[0].units_sold)
+              );
+
+              return (
+                <div key={product.product_id} style={{ marginBottom: "18px" }}>
+                  <div
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      gap: "10px",
+                      marginBottom: "7px",
+                      fontSize: "13px"
+                    }}
+                  >
+                    <strong>{product.product_name}</strong>
+                    <span>{product.units_sold} {t.sold}</span>
+                  </div>
+
+                  <div
+                    style={{
+                      height: "9px",
+                      borderRadius: "10px",
+                      background: darkMode ? "#444444" : "#e3e0da",
+                      overflow: "hidden"
+                    }}
+                  >
+                    <div
+                      style={{
+                        height: "100%",
+                        width: `${Math.min(100, Number(product.units_sold) / maxUnits * 100)}%`,
+                        background: "#b47b45",
+                        borderRadius: "10px"
+                      }}
+                    />
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </article>
+
+        {/* SMART INVENTORY ALERTS */}
+
+        <article
+          style={{
+            padding: "20px",
+            borderRadius: "12px",
+            background: darkMode ? "#252525" : "#f8f7f4"
+          }}
+        >
+          <h3 style={{ marginBottom: "18px" }}>
+            ⚠️ {t.smartInventory}
+          </h3>
+
+          <p style={{ fontSize: "13px", color: darkMode ? "#b8b8b8" : "#666", marginBottom: "14px" }}>
+            {inventoryAlerts.length} {t.productsNeedAttention}
+          </p>
+
+          {inventoryAlerts.length === 0 ? (
+            <p style={{ color: darkMode ? "#b8b8b8" : "#666" }}>
+              ✅ {t.sufficientStock}
+            </p>
+          ) : (
+            <div style={{ display: "grid", gap: "12px" }}>
+              {inventoryAlerts.map((product) => {
+                const outOfStock = product.alert_type === "out_of_stock";
+
+                return (
+                  <div
+                    key={product.id}
+                    style={{
+                      padding: "13px",
+                      borderRadius: "9px",
+                      border: `1px solid ${outOfStock ? "#dc6666" : "#d49a45"}`,
+                      background: darkMode ? "#1c1c1c" : "#ffffff"
+                    }}
+                  >
+                    <div
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        gap: "10px",
+                        flexWrap: "wrap"
+                      }}
+                    >
+                      <strong>{product.name}</strong>
+
+                      <span
+                        style={{
+                          color: outOfStock ? "#e05a5a" : "#d49a45",
+                          fontSize: "12px",
+                          fontWeight: "bold"
+                        }}
+                      >
+                        {outOfStock ? t.outOfStock : t.lowStock}
+                      </span>
+                    </div>
+
+                    <p style={{ fontSize: "13px", marginTop: "7px", color: darkMode ? "#b8b8b8" : "#666" }}>
+                      {t.availableQuantity} {product.stock}
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </article>
+      </div>
+    </>
+  )}
+
+  {!retailerAnalytics && !retailerInsightsLoading && !retailerInsightsError && (
+    <p style={{ color: darkMode ? "#b8b8b8" : "#666" }}>
+      {t.analyticsUnavailable}
+    </p>
+  )}
+</section>
+
+              {retailerOrdersError && <p role="alert" style={{ color: darkMode ? "#ffb4b4" : "#a62323", marginBottom: "12px" }}>{retailerOrdersError}</p>}
+              {retailerOrdersLoading && <p style={{ color: darkMode ? "#b8b8b8" : "#666666" }}>{t.loadingOrders}</p>}
+              {!retailerOrdersLoading && retailerOrders.length === 0 && <p style={{ padding: "18px", borderRadius: "10px", background: darkMode ? "#252525" : "#f8f7f4", color: darkMode ? "#b8b8b8" : "#666666" }}>{t.noShopOrders}</p>}
+              {!retailerOrdersLoading && retailerOrders.length > 0 && <div style={{ display: "grid", gap: "14px" }}>{retailerOrders.map((order) => { const availableStatuses = nextStatusesForOrder(order.status); return <article key={order.order_id} style={{ padding: "18px", border: `1px solid ${darkMode ? "#383838" : "#e4e0da"}`, borderRadius: "12px" }}><div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "12px", marginBottom: "12px" }}><div><h3 style={{ marginBottom: "5px" }}>Order #{order.order_id}</h3><p style={{ color: darkMode ? "#b8b8b8" : "#666666", fontSize: "13px" }}>{formatOrderDate(order.created_at)} · {order.customer_name}</p></div><strong style={{ alignSelf: "start" }}>₹{Number(order.total_amount || 0).toFixed(2)} · {orderStatusLabel(order.status)}</strong></div><div style={{ display: "grid", gap: "6px", marginBottom: "12px" }}>{(order.items || []).map((item) => <p key={`${order.order_id}-${item.product_id}`} style={{ color: darkMode ? "#e5e5e5" : "#333333" }}>{item.name} × {item.quantity} — ₹{Number(item.line_total ?? Number(item.price || 0) * Number(item.quantity || 0)).toFixed(2)}</p>)}</div><p style={{ color: darkMode ? "#b8b8b8" : "#666666", fontSize: "13px", lineHeight: 1.5, marginBottom: "12px" }}>{t.customerPhone} {order.customer_phone} · {t.delivery}: {order.delivery_address}</p>{availableStatuses.length > 0 ? <div style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap" }}><select aria-label={`Next status for order ${order.order_id}`} value={retailerStatusSelections[order.order_id] || ""} onChange={(e) => setRetailerStatusSelections((current) => ({ ...current, [order.order_id]: e.target.value }))} style={{ padding: "10px", borderRadius: "8px", border: `1px solid ${darkMode ? "#555555" : "#cccccc"}`, background: darkMode ? "#252525" : "#ffffff", color: darkMode ? "#f5f5f5" : "#222222" }}><option value="">{t.chooseStatus}</option>{availableStatuses.map((status) => <option key={status} value={status}>{orderStatusLabel(status)}</option>)}</select><button type="button" className="add-product-button" onClick={() => updateRetailerOrderStatus(order.order_id)}>{t.updateStatus}</button></div> : <p style={{ color: darkMode ? "#b8b8b8" : "#666666", fontSize: "13px" }}>{t.cannotUpdate}</p>}</article>; })}</div>}
+            </section>
 
             {/* ===============================
                 MY PRODUCTS
@@ -3256,7 +4069,7 @@ const [isRetailerRegistering, setIsRetailerRegistering] = useState(false);
               className="modal-close-button"
               type="button"
               onClick={() => setShowCheckout(false)}
-              aria-label="Close checkout"
+              aria-label={t.closeCheckout}
               style={{
                 position: "absolute",
                 top: "14px",
@@ -3274,8 +4087,8 @@ const [isRetailerRegistering, setIsRetailerRegistering] = useState(false);
               ✕
             </button>
 
-            <p className="dashboard-label checkout-eyebrow">CHECKOUT</p>
-            <h2 className="checkout-title" style={{ margin: "8px 0 22px" }}>Place Your Order</h2>
+            <p className="dashboard-label checkout-eyebrow">{t.checkout}</p>
+            <h2 className="checkout-title" style={{ margin: "8px 0 22px" }}>{t.placeOrder}</h2>
 
             <div className="checkout-form" style={{ display: "grid", gap: "14px" }}>
               <input
@@ -3283,7 +4096,7 @@ const [isRetailerRegistering, setIsRetailerRegistering] = useState(false);
                 type="text"
                 value={checkoutName}
                 onChange={(e) => setCheckoutName(e.target.value)}
-                placeholder="Customer Name"
+                placeholder={t.customerName}
                 maxLength={100}
                 autoComplete="name"
                 required
@@ -3294,7 +4107,7 @@ const [isRetailerRegistering, setIsRetailerRegistering] = useState(false);
                 type="email"
                 value={checkoutEmail}
                 onChange={(e) => setCheckoutEmail(e.target.value)}
-                placeholder="Email Address"
+                placeholder={t.emailAddress}
                 autoComplete="email"
                 required
               />
@@ -3308,7 +4121,7 @@ const [isRetailerRegistering, setIsRetailerRegistering] = useState(false);
                     e.target.value.replace(/\D/g, "").slice(0, 10)
                   )
                 }
-                placeholder="Phone Number"
+                placeholder={t.phoneNumber}
                 inputMode="numeric"
                 maxLength={10}
                 autoComplete="tel"
@@ -3319,7 +4132,7 @@ const [isRetailerRegistering, setIsRetailerRegistering] = useState(false);
                 className="checkout-input checkout-textarea"
                 value={checkoutAddress}
                 onChange={(e) => setCheckoutAddress(e.target.value)}
-                placeholder="Delivery Address"
+                placeholder={t.deliveryAddress}
                 rows="4"
                 minLength={10}
                 maxLength={300}
@@ -3335,7 +4148,7 @@ const [isRetailerRegistering, setIsRetailerRegistering] = useState(false);
                 }}
               >
                 <div className="checkout-summary-row" style={{ display: "flex", justifyContent: "space-between", marginBottom: "8px" }}>
-                  <span>Items</span>
+                  <span>{t.items}</span>
                   <strong>{getCartItemCount()}</strong>
                 </div>
                 <div className="checkout-summary-row checkout-total-row" style={{ display: "flex", justifyContent: "space-between" }}>
@@ -3348,9 +4161,10 @@ const [isRetailerRegistering, setIsRetailerRegistering] = useState(false);
                 type="button"
                 className="whatsapp-button"
                 onClick={placeOrderOnWhatsApp}
-                style={{ border: "none", cursor: "pointer", width: "100%" }}
+                disabled={isPlacingOrder}
+                style={{ border: "none", cursor: isPlacingOrder ? "wait" : "pointer", width: "100%", opacity: isPlacingOrder ? 0.7 : 1 }}
               >
-                📱 Place Order on WhatsApp
+                {isPlacingOrder ? t.savingOrder : t.placeWhatsApp}
               </button>
             </div>
           </div>
@@ -3361,7 +4175,7 @@ const [isRetailerRegistering, setIsRetailerRegistering] = useState(false);
           PUBLIC WEBSITE
       =============================== */}
 
-      {(!isRetailerLoggedIn && !showCart) && (
+      {(!isRetailerLoggedIn && !showCart && !showAccount) && (
         <>
 
           {/* ===============================
@@ -3509,7 +4323,15 @@ const [isRetailerRegistering, setIsRetailerRegistering] = useState(false);
                   <div
                     className="product-card"
                     key={product.id}
+                    style={{ position: "relative" }}
                   >
+                    <button
+                      type="button"
+                      aria-label={isProductWishlisted(product.id) ? "Remove from wishlist" : "Add to wishlist"}
+                      title={isProductWishlisted(product.id) ? "Remove from wishlist" : "Add to wishlist"}
+                      onClick={() => toggleWishlist(product)}
+                      style={{ position: "absolute", top: "12px", right: "12px", zIndex: 2, width: "42px", height: "42px", borderRadius: "50%", border: `1px solid ${darkMode ? "#555555" : "#dddddd"}`, background: darkMode ? "#1c1c1c" : "#ffffff", color: isProductWishlisted(product.id) ? "#d93654" : (darkMode ? "#f5f5f5" : "#333333"), fontSize: "23px", cursor: "pointer", boxShadow: "0 2px 10px rgba(0,0,0,.12)" }}
+                    >{isProductWishlisted(product.id) ? "♥" : "♡"}</button>
 
                     {/* IMAGE */}
 
@@ -3677,7 +4499,7 @@ const [isRetailerRegistering, setIsRetailerRegistering] = useState(false);
               className="modal-close-button"
               type="button"
               onClick={closeProductDetails}
-              aria-label="Close product details"
+              aria-label={t.closeProduct}
               style={{
                 position: "absolute",
                 top: "14px",
@@ -3771,13 +4593,26 @@ const [isRetailerRegistering, setIsRetailerRegistering] = useState(false);
                 </div>
 
                 <p className="shop" style={{ marginBottom: "8px" }}>
-                  🏪 {selectedProduct.shop_name || "Local Retailer"}
+                  🏪 {selectedProduct.shop_name || t.localRetailer}
                 </p>
 
-                <p style={{ opacity: 0.7, fontSize: "14px", marginBottom: "18px" }}>
-                  Product available from the listed local retailer.
+                <p style={{ opacity: 0.7, fontSize: "14px", marginBottom: "12px" }}>
+                  {t.productAvailable}
                 </p>
 
+                <p style={{ marginBottom: "18px", color: darkMode ? "#f0c56f" : "#8b5c00", fontWeight: 700 }}>
+                  ★ {Number(productReviewSummary.average_rating || 0).toFixed(1)} / 5 · {Number(productReviewSummary.review_count || 0)} {t.reviews}
+                </p>
+
+                <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
+                <button
+                  type="button"
+                  className="login-button"
+                  onClick={() => toggleWishlist(selectedProduct)}
+                  style={{ cursor: "pointer" }}
+                >
+                  {isProductWishlisted(selectedProduct.id) ? t.savedToWishlist : t.saveToWishlist}
+                </button>
                 <button
                   type="button"
                   className="primary-action-button"
@@ -3790,13 +4625,39 @@ const [isRetailerRegistering, setIsRetailerRegistering] = useState(false);
                   }}
                 >
                   {Number(selectedProduct.stock) <= 0
-                    ? "Out of Stock"
+                    ? t.outOfStockButton
                     : lastAddedProductId === selectedProduct.id
-                    ? "Added to Cart ✓"
-                    : "Add to Cart"}
+                    ? t.addedToCart
+                    : t.addToCart}
                 </button>
+                </div>
               </div>
             </div>
+
+            <section style={{ marginTop: "28px", paddingTop: "24px", borderTop: `1px solid ${darkMode ? "#383838" : "#eeeeee"}` }}>
+              <h3 style={{ fontSize: "24px", marginBottom: "8px" }}>{t.ratingsReviews}</h3>
+              <p style={{ color: darkMode ? "#f0c56f" : "#8b5c00", fontWeight: 700, marginBottom: "18px" }}>★ {Number(productReviewSummary.average_rating || 0).toFixed(1)} {t.average} · {Number(productReviewSummary.review_count || 0)} {t.reviews}</p>
+
+              {isUserLoggedIn && !retailer && accountOrders.some((order) => order.status === "delivered" && (order.items || []).some((item) => String(item.product_id) === String(selectedProduct.id))) ? (
+                <div style={{ padding: "18px", borderRadius: "12px", background: darkMode ? "#252525" : "#f8f7f4", marginBottom: "20px" }}>
+                  <h4 style={{ marginBottom: "10px" }}>{t.writeReview}</h4>
+                  <label htmlFor="product-review-rating" style={{ display: "block", marginBottom: "7px" }}>{t.yourRating}</label>
+                  <select id="product-review-rating" value={reviewRating} onChange={(e) => setReviewRating(Number(e.target.value))} style={{ padding: "10px", borderRadius: "8px", marginBottom: "10px", border: `1px solid ${darkMode ? "#555555" : "#cccccc"}`, background: darkMode ? "#1c1c1c" : "#ffffff", color: darkMode ? "#f5f5f5" : "#222222" }}><option value={5}>★★★★★ (5 - Excellent)</option><option value={4}>★★★★☆ (4 - Good)</option><option value={3}>★★★☆☆ (3 - Average)</option><option value={2}>★★☆☆☆ (2 - Poor)</option><option value={1}>★☆☆☆☆ (1 - Bad)</option></select>
+                  <textarea value={reviewText} onChange={(e) => setReviewText(e.target.value)} rows={3} maxLength={1000} placeholder={t.shareExperience} style={{ display: "block", width: "100%", padding: "12px", borderRadius: "8px", border: `1px solid ${darkMode ? "#555555" : "#cccccc"}`, background: darkMode ? "#1c1c1c" : "#ffffff", color: darkMode ? "#f5f5f5" : "#222222", resize: "vertical", marginBottom: "10px" }} />
+                  <button type="button" className="add-product-button" onClick={submitProductReview} disabled={savingReview} style={{ opacity: savingReview ? 0.7 : 1 }}>{savingReview ? t.savingReview : t.submitReview}</button>
+                </div>
+              ) : isUserLoggedIn && !retailer ? (
+                <p style={{ color: darkMode ? "#b8b8b8" : "#666666", marginBottom: "18px" }}>{t.reviewAfterDelivery}</p>
+              ) : (
+                <p style={{ color: darkMode ? "#b8b8b8" : "#666666", marginBottom: "18px" }}>{t.loginToReview}</p>
+              )}
+
+              {productReviewSummary.reviews?.length ? (
+                <div style={{ display: "grid", gap: "12px" }}>{productReviewSummary.reviews.map((review) => <article key={review.id} style={{ padding: "15px", borderRadius: "10px", border: `1px solid ${darkMode ? "#383838" : "#e5e5e5"}` }}><div style={{ display: "flex", justifyContent: "space-between", gap: "10px", flexWrap: "wrap", marginBottom: "7px" }}><strong>{review.customer_name || "Customer"}</strong><span style={{ color: "#d49a00", letterSpacing: "2px" }}>{"★".repeat(Number(review.rating))}{"☆".repeat(5 - Number(review.rating))}</span></div><p style={{ lineHeight: 1.6 }}>{review.review_text}</p><p style={{ color: darkMode ? "#b8b8b8" : "#666666", fontSize: "12px", marginTop: "8px" }}>{formatOrderDate(review.created_at)}</p></article>)}</div>
+              ) : (
+                <p style={{ color: darkMode ? "#b8b8b8" : "#666666" }}>{t.noProductReviews}</p>
+              )}
+            </section>
           </div>
         </div>
       )}

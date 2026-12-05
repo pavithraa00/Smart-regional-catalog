@@ -241,6 +241,17 @@ function authenticateRetailer(
     });
 }
 
+function authenticateCustomer(req, res, next) {
+    authenticateToken(req, res, () => {
+        if (req.user?.role !== "user") {
+            return res.status(403).json({
+                error: "Customer access is required."
+            });
+        }
+        next();
+    });
+}
+
 // ===============================
 // TEST ROUTE
 // ===============================
@@ -1584,6 +1595,889 @@ app.post(
         );
     }
 );
+
+// ===============================
+// CUSTOMER ACCOUNT FEATURES
+// Orders, wishlist, reviews, and retailer order management
+// ===============================
+
+const ORDER_STATUSES = new Set([
+    "placed",
+    "accepted",
+    "preparing",
+    "ready_for_pickup",
+    "dispatched",
+    "delivered",
+    "cancelled"
+]);
+
+const ORDER_STATUS_TRANSITIONS = {
+    placed: ["accepted", "cancelled"],
+    accepted: ["preparing", "cancelled"],
+    preparing: ["ready_for_pickup", "dispatched", "cancelled"],
+    ready_for_pickup: ["delivered", "cancelled"],
+    dispatched: ["delivered"],
+    delivered: [],
+    cancelled: []
+};
+
+function validPositiveId(value) {
+    return /^\d+$/.test(String(value || "")) && Number(value) > 0;
+}
+
+async function attachItemsToOrders(orders, executor = db.promise()) {
+    if (!orders.length) {
+        return [];
+    }
+
+    const orderIds = orders.map((order) => Number(order.order_id));
+    const placeholders = orderIds.map(() => "?").join(",");
+    const [itemRows] = await executor.execute(
+        `SELECT order_id, product_id, product_name, unit_price, quantity, line_total
+         FROM order_items
+         WHERE order_id IN (${placeholders})
+         ORDER BY id ASC`,
+        orderIds
+    );
+
+    const itemsByOrder = new Map();
+    for (const item of itemRows) {
+        const key = Number(item.order_id);
+        if (!itemsByOrder.has(key)) itemsByOrder.set(key, []);
+        itemsByOrder.get(key).push({
+            product_id: item.product_id,
+            name: item.product_name,
+            price: Number(item.unit_price),
+            quantity: Number(item.quantity),
+            line_total: Number(item.line_total)
+        });
+    }
+
+    return orders.map((order) => ({
+        ...order,
+        order_id: Number(order.order_id),
+        retailer_id: Number(order.retailer_id),
+        total_amount: Number(order.total_amount),
+        items: itemsByOrder.get(Number(order.order_id)) || []
+    }));
+}
+
+// Place one checkout. The backend re-reads prices and retailer ownership from MySQL.
+// A separate order is created for each retailer so each retailer can update their own status.
+app.post("/api/orders", authenticateCustomer, async (req, res) => {
+    let connection;
+    try {
+        const userId = Number(req.user.id);
+        const customerName = String(req.body.customer_name || "").trim();
+        const customerEmail = String(req.body.customer_email || req.user.email || "").trim();
+        const customerPhone = String(req.body.customer_phone || "").replace(/\D/g, "");
+        const deliveryAddress = String(req.body.delivery_address || "").trim();
+        const requestedItems = req.body.items;
+
+        if (!validatePersonName(customerName)) {
+            return res.status(400).json({ error: "Please enter a valid customer name." });
+        }
+        if (!validateEmail(customerEmail)) {
+            return res.status(400).json({ error: "The customer account has an invalid email address." });
+        }
+        if (!/^[6-9]\d{9}$/.test(customerPhone)) {
+            return res.status(400).json({ error: "Enter a valid 10-digit Indian phone number." });
+        }
+        if (deliveryAddress.length < 10 || deliveryAddress.length > 300 || deliveryAddress.split(/\s+/).filter(Boolean).length < 3) {
+            return res.status(400).json({ error: "Enter a complete delivery address (10–300 characters)." });
+        }
+        if (!Array.isArray(requestedItems) || requestedItems.length === 0 || requestedItems.length > 100) {
+            return res.status(400).json({ error: "The order must contain between 1 and 100 items." });
+        }
+
+        const quantities = new Map();
+        for (const item of requestedItems) {
+            const productId = Number(item?.product_id);
+            const quantity = Number(item?.quantity);
+            if (!Number.isSafeInteger(productId) || productId <= 0 || !Number.isSafeInteger(quantity) || quantity < 1 || quantity > 99) {
+                return res.status(400).json({ error: "Each order item must have a valid product ID and quantity from 1 to 99." });
+            }
+            quantities.set(productId, (quantities.get(productId) || 0) + quantity);
+        }
+
+        if (quantities.size > 100) {
+            return res.status(400).json({ error: "Too many distinct products in one order." });
+        }
+
+        connection = await db.promise().getConnection();
+        await connection.beginTransaction();
+
+        const retailerGroups = new Map();
+        for (const [productId, quantity] of quantities.entries()) {
+            const [productRows] = await connection.execute(
+                `SELECT p.id, p.retailer_id, p.name, p.price, p.stock,
+                        r.shop_name, r.whatsapp_number
+                 FROM products p
+                 JOIN retailers r ON r.id = p.retailer_id
+                 WHERE p.id = ? FOR UPDATE`,
+                [productId]
+            );
+
+            if (!productRows.length) {
+                const error = new Error(`Product ${productId} no longer exists.`);
+                error.statusCode = 404;
+                throw error;
+            }
+
+            const product = productRows[0];
+            if (Number(product.stock) < quantity) {
+                const error = new Error(`${product.name} does not have enough stock for this quantity.`);
+                error.statusCode = 409;
+                throw error;
+            }
+
+            const retailerId = Number(product.retailer_id);
+            if (!retailerGroups.has(retailerId)) {
+                retailerGroups.set(retailerId, {
+                    retailer_id: retailerId,
+                    shop_name: product.shop_name,
+                    whatsapp_number: product.whatsapp_number || "",
+                    items: []
+                });
+            }
+
+            const group = retailerGroups.get(retailerId);
+            const unitPrice = Number(product.price);
+            const lineTotal = Math.round(unitPrice * quantity * 100) / 100;
+            group.items.push({
+                product_id: Number(product.id),
+                name: product.name,
+                price: unitPrice,
+                quantity,
+                line_total: lineTotal
+            });
+        }
+
+        const createdOrders = [];
+        for (const group of retailerGroups.values()) {
+            const totalAmount = Math.round(
+                group.items.reduce((sum, item) => sum + item.line_total, 0) * 100
+            ) / 100;
+
+            const [orderResult] = await connection.execute(
+                `INSERT INTO orders
+                    (user_id, retailer_id, customer_name, customer_email,
+                     customer_phone, delivery_address, total_amount, status)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, 'placed')`,
+                [userId, group.retailer_id, customerName, customerEmail,
+                 customerPhone, deliveryAddress, totalAmount]
+            );
+
+            for (const item of group.items) {
+                await connection.execute(
+                    `INSERT INTO order_items
+                        (order_id, product_id, product_name, unit_price, quantity, line_total)
+                     VALUES (?, ?, ?, ?, ?, ?)`,
+                    [orderResult.insertId, item.product_id, item.name,
+                     item.price, item.quantity, item.line_total]
+                );
+            }
+
+            createdOrders.push({
+                order_id: Number(orderResult.insertId),
+                retailer_id: group.retailer_id,
+                shop_name: group.shop_name,
+                whatsapp_number: group.whatsapp_number,
+                customer_name: customerName,
+                customer_email: customerEmail,
+                customer_phone: customerPhone,
+                delivery_address: deliveryAddress,
+                total_amount: totalAmount,
+                status: "placed",
+                items: group.items
+            });
+        }
+
+        await connection.commit();
+        return res.status(201).json({
+            message: "Order saved successfully.",
+            orders: createdOrders
+        });
+    } catch (error) {
+        if (connection) {
+            try { await connection.rollback(); } catch (rollbackError) {
+                console.error("Order rollback error:", rollbackError);
+            }
+        }
+        console.error("Create order error:", error);
+        return res.status(error.statusCode || 500).json({
+            error: error.statusCode ? error.message : "Unable to save the order. Please try again."
+        });
+    } finally {
+        if (connection) connection.release();
+    }
+});
+
+// Customer order history and current statuses.
+app.get("/api/orders", authenticateCustomer, async (req, res) => {
+    try {
+        const [orders] = await db.promise().execute(
+            `SELECT o.id AS order_id, o.retailer_id, r.shop_name,
+                    o.customer_name, o.customer_email, o.customer_phone,
+                    o.delivery_address, o.total_amount, o.status,
+                    o.created_at, o.updated_at
+             FROM orders o
+             JOIN retailers r ON r.id = o.retailer_id
+             WHERE o.user_id = ?
+             ORDER BY o.created_at DESC, o.id DESC`,
+            [Number(req.user.id)]
+        );
+        return res.json(await attachItemsToOrders(orders));
+    } catch (error) {
+        console.error("Fetch customer orders error:", error);
+        return res.status(500).json({ error: "Unable to load order history." });
+    }
+});
+
+app.get("/api/orders/:id", authenticateCustomer, async (req, res) => {
+    if (!validPositiveId(req.params.id)) {
+        return res.status(400).json({ error: "Invalid order ID." });
+    }
+    try {
+        const [orders] = await db.promise().execute(
+            `SELECT o.id AS order_id, o.retailer_id, r.shop_name,
+                    o.customer_name, o.customer_email, o.customer_phone,
+                    o.delivery_address, o.total_amount, o.status,
+                    o.created_at, o.updated_at
+             FROM orders o
+             JOIN retailers r ON r.id = o.retailer_id
+             WHERE o.id = ? AND o.user_id = ?`,
+            [Number(req.params.id), Number(req.user.id)]
+        );
+        if (!orders.length) return res.status(404).json({ error: "Order not found." });
+        const [order] = await attachItemsToOrders(orders);
+        return res.json(order);
+    } catch (error) {
+        console.error("Fetch order detail error:", error);
+        return res.status(500).json({ error: "Unable to load order details." });
+    }
+});
+
+// Retailers can only view and update orders assigned to their own store.
+
+// ==========================================
+// RETAILER ANALYTICS API
+// ==========================================
+
+app.get(
+    "/api/retailer/analytics",
+    authenticateRetailer,
+    async (req, res) => {
+        const retailerId = Number(req.user.id);
+        const threshold = Number(req.query.threshold ?? 5);
+
+        if (
+            !Number.isInteger(threshold) ||
+            threshold < 1 ||
+            threshold > 1000
+        ) {
+            return res.status(400).json({
+                error: "Threshold must be between 1 and 1000."
+            });
+        }
+
+        try {
+            const [productRows] = await db.promise().execute(
+                `SELECT
+                    COUNT(*) AS total_products,
+                    COALESCE(SUM(stock), 0) AS total_inventory_units,
+                    COALESCE(SUM(stock = 0), 0) AS out_of_stock_products,
+                    COALESCE(SUM(stock > 0 AND stock <= ?), 0) AS low_stock_products
+                 FROM products
+                 WHERE retailer_id = ?`,
+                [threshold, retailerId]
+            );
+
+            const [orderRows] = await db.promise().execute(
+                `SELECT
+                    COUNT(*) AS total_orders,
+                    COALESCE(SUM(status IN (
+                        'placed', 'accepted', 'preparing',
+                        'ready_for_pickup', 'dispatched'
+                    )), 0) AS active_orders,
+                    COALESCE(SUM(status = 'placed'), 0) AS pending_orders,
+                    COALESCE(SUM(status = 'delivered'), 0) AS delivered_orders,
+                    COALESCE(SUM(
+                        CASE WHEN status = 'delivered'
+                        THEN total_amount ELSE 0 END
+                    ), 0) AS delivered_revenue
+                 FROM orders
+                 WHERE retailer_id = ?`,
+                [retailerId]
+            );
+
+            const [topProducts] = await db.promise().execute(
+                `SELECT
+                    oi.product_id,
+                    oi.product_name,
+                    SUM(oi.quantity) AS units_sold,
+                    SUM(oi.line_total) AS order_value
+                 FROM order_items oi
+                 INNER JOIN orders o ON o.id = oi.order_id
+                 WHERE o.retailer_id = ?
+                   AND o.status IN (
+                       'accepted', 'preparing',
+                       'ready_for_pickup', 'dispatched', 'delivered'
+                   )
+                 GROUP BY oi.product_id, oi.product_name
+                 ORDER BY units_sold DESC
+                 LIMIT 5`,
+                [retailerId]
+            );
+
+            const products = productRows[0];
+            const orders = orderRows[0];
+
+            res.json({
+                total_products: Number(products.total_products),
+                total_inventory_units: Number(products.total_inventory_units),
+                out_of_stock_products: Number(products.out_of_stock_products),
+                low_stock_products: Number(products.low_stock_products),
+                total_orders: Number(orders.total_orders),
+                active_orders: Number(orders.active_orders),
+                pending_orders: Number(orders.pending_orders),
+                delivered_orders: Number(orders.delivered_orders),
+                delivered_revenue: Number(orders.delivered_revenue),
+                inventory_threshold: threshold,
+                top_products: topProducts.map(item => ({
+                    product_id: item.product_id,
+                    product_name: item.product_name,
+                    units_sold: Number(item.units_sold),
+                    order_value: Number(item.order_value)
+                }))
+            });
+
+        } catch (error) {
+            console.error("Retailer analytics error:", error);
+
+            res.status(500).json({
+                error: "Unable to load retailer analytics."
+            });
+        }
+    }
+);
+
+
+// ==========================================
+// SMART INVENTORY ALERTS API
+// ==========================================
+
+app.get(
+    "/api/retailer/inventory-alerts",
+    authenticateRetailer,
+    async (req, res) => {
+        const retailerId = Number(req.user.id);
+        const threshold = Number(req.query.threshold ?? 5);
+
+        if (
+            !Number.isInteger(threshold) ||
+            threshold < 1 ||
+            threshold > 1000
+        ) {
+            return res.status(400).json({
+                error: "Threshold must be between 1 and 1000."
+            });
+        }
+
+        try {
+            const [products] = await db.promise().execute(
+                `SELECT id, name, category, price, stock
+                 FROM products
+                 WHERE retailer_id = ? AND stock <= ?
+                 ORDER BY stock ASC, name ASC`,
+                [retailerId, threshold]
+            );
+
+            res.json({
+                threshold,
+                total_alerts: products.length,
+                alerts: products.map(product => ({
+                    id: Number(product.id),
+                    name: product.name,
+                    category: product.category,
+                    price: Number(product.price),
+                    stock: Number(product.stock),
+                    alert_type:
+                        Number(product.stock) === 0
+                            ? "out_of_stock"
+                            : "low_stock"
+                }))
+            });
+
+        } catch (error) {
+            console.error("Inventory alerts error:", error);
+
+            res.status(500).json({
+                error: "Unable to load inventory alerts."
+            });
+        }
+    }
+);
+
+app.get("/api/retailer/orders", authenticateRetailer, async (req, res) => {
+    try {
+        const [orders] = await db.promise().execute(
+            `SELECT o.id AS order_id, o.retailer_id, r.shop_name,
+                    o.customer_name, o.customer_email, o.customer_phone,
+                    o.delivery_address, o.total_amount, o.status,
+                    o.created_at, o.updated_at
+             FROM orders o
+             JOIN retailers r ON r.id = o.retailer_id
+             WHERE o.retailer_id = ?
+             ORDER BY o.created_at DESC, o.id DESC`,
+            [Number(req.user.id)]
+        );
+        return res.json(await attachItemsToOrders(orders));
+    } catch (error) {
+        console.error("Fetch retailer orders error:", error);
+        return res.status(500).json({ error: "Unable to load retailer orders." });
+    }
+});
+
+
+
+app.patch(
+    "/api/retailer/orders/:id/status",
+    authenticateRetailer,
+    async (req, res) => {
+        const orderId = req.params.id;
+        const retailerId = Number(req.user.id);
+        const nextStatus = String(req.body.status || "").trim();
+
+        if (!validPositiveId(orderId)) {
+            return res.status(400).json({
+                error: "Invalid order ID."
+            });
+        }
+
+        if (!ORDER_STATUSES.has(nextStatus)) {
+            return res.status(400).json({
+                error: "Invalid order status."
+            });
+        }
+
+        let connection;
+
+        try {
+            connection = await db.promise().getConnection();
+
+            await connection.beginTransaction();
+
+            // Lock the order to prevent duplicate processing.
+            const [orderRows] = await connection.execute(
+                `SELECT id, status
+                 FROM orders
+                 WHERE id = ? AND retailer_id = ?
+                 FOR UPDATE`,
+                [Number(orderId), retailerId]
+            );
+
+            if (orderRows.length === 0) {
+                const error = new Error("Order not found.");
+                error.statusCode = 404;
+                throw error;
+            }
+
+            const currentStatus = orderRows[0].status;
+
+            // Validate the requested status transition.
+            if (
+                !ORDER_STATUS_TRANSITIONS[currentStatus]?.includes(nextStatus)
+            ) {
+                const error = new Error(
+                    `The order cannot move from '${currentStatus}' to '${nextStatus}'.`
+                );
+
+                error.statusCode = 409;
+                throw error;
+            }
+
+            const stockChanges = [];
+            const skippedProducts = [];
+
+            let stockAction = "none";
+
+            // DEDUCT STOCK WHEN ORDER IS ACCEPTED.
+            if (nextStatus === "accepted") {
+
+                const [items] = await connection.execute(
+                    `SELECT product_id, product_name, quantity
+                     FROM order_items
+                     WHERE order_id = ?
+                     ORDER BY product_id ASC
+                     FOR UPDATE`,
+                    [Number(orderId)]
+                );
+
+                if (items.length === 0) {
+                    const error = new Error("Order contains no products.");
+                    error.statusCode = 409;
+                    throw error;
+                }
+
+                for (const item of items) {
+
+                    if (item.product_id === null) {
+                        const error = new Error(
+                            `${item.product_name} is no longer available.`
+                        );
+                        error.statusCode = 409;
+                        throw error;
+                    }
+
+                    const productId = Number(item.product_id);
+                    const quantity = Number(item.quantity);
+
+                    const [products] = await connection.execute(
+                        `SELECT id, name, stock
+                         FROM products
+                         WHERE id = ?
+                         FOR UPDATE`,
+                        [productId]
+                    );
+
+                    if (products.length === 0) {
+                        const error = new Error(
+                            `${item.product_name} no longer exists.`
+                        );
+                        error.statusCode = 409;
+                        throw error;
+                    }
+
+                    const product = products[0];
+                    const availableStock = Number(product.stock);
+
+                    if (
+                        !Number.isInteger(quantity) ||
+                        quantity < 1 ||
+                        availableStock < quantity
+                    ) {
+                        const error = new Error(
+                            `Insufficient stock for ${product.name}. Available: ${availableStock}, Requested: ${quantity}.`
+                        );
+
+                        error.statusCode = 409;
+                        throw error;
+                    }
+
+                    const [updateResult] = await connection.execute(
+                        `UPDATE products
+                         SET stock = stock - ?
+                         WHERE id = ? AND stock >= ?`,
+                        [quantity, productId, quantity]
+                    );
+
+                    if (updateResult.affectedRows !== 1) {
+                        const error = new Error(
+                            `Stock update failed for ${product.name}.`
+                        );
+                        error.statusCode = 409;
+                        throw error;
+                    }
+
+                    stockChanges.push({
+                        product_id: productId,
+                        product_name: product.name,
+                        ordered_quantity: quantity,
+                        remaining_stock: availableStock - quantity
+                    });
+                }
+
+                stockAction = "deducted";
+            }
+
+            // RESTORE STOCK WHEN AN ACCEPTED ORDER IS CANCELLED.
+            if (
+                nextStatus === "cancelled" &&
+                [
+                    "accepted",
+                    "preparing",
+                    "ready_for_pickup"
+                ].includes(currentStatus)
+            ) {
+
+                const [items] = await connection.execute(
+                    `SELECT product_id, product_name, quantity
+                     FROM order_items
+                     WHERE order_id = ?
+                     ORDER BY product_id ASC
+                     FOR UPDATE`,
+                    [Number(orderId)]
+                );
+
+                for (const item of items) {
+
+                    if (item.product_id === null) {
+                        skippedProducts.push(item.product_name);
+                        continue;
+                    }
+
+                    const productId = Number(item.product_id);
+                    const quantity = Number(item.quantity);
+
+                    const [products] = await connection.execute(
+                        `SELECT id, name, stock
+                         FROM products
+                         WHERE id = ?
+                         FOR UPDATE`,
+                        [productId]
+                    );
+
+                    if (products.length === 0) {
+                        skippedProducts.push(item.product_name);
+                        continue;
+                    }
+
+                    const product = products[0];
+
+                    await connection.execute(
+                        `UPDATE products
+                         SET stock = stock + ?
+                         WHERE id = ?`,
+                        [quantity, productId]
+                    );
+
+                    stockChanges.push({
+                        product_id: productId,
+                        product_name: product.name,
+                        restored_quantity: quantity,
+                        updated_stock: Number(product.stock) + quantity
+                    });
+                }
+
+                stockAction = "restored";
+            }
+
+            // Update the order only after inventory changes succeed.
+            const [statusResult] = await connection.execute(
+                `UPDATE orders
+                 SET status = ?
+                 WHERE id = ?
+                 AND retailer_id = ?
+                 AND status = ?`,
+                [
+                    nextStatus,
+                    Number(orderId),
+                    retailerId,
+                    currentStatus
+                ]
+            );
+
+            if (statusResult.affectedRows !== 1) {
+                const error = new Error("Order status update failed.");
+                error.statusCode = 409;
+                throw error;
+            }
+
+            await connection.commit();
+
+            return res.json({
+                message: "Order status updated successfully.",
+                order_id: Number(orderId),
+                previous_status: currentStatus,
+                status: nextStatus,
+                stock_adjustment: {
+                    action: stockAction,
+                    items: stockChanges,
+                    skipped_products: skippedProducts
+                }
+            });
+
+        } catch (error) {
+
+            if (connection) {
+                try {
+                    await connection.rollback();
+                } catch (rollbackError) {
+                    console.error("Rollback error:", rollbackError);
+                }
+            }
+
+            console.error("Update order status error:", error);
+
+            return res.status(error.statusCode || 500).json({
+                error: error.statusCode
+                    ? error.message
+                    : "Unable to update order status."
+            });
+
+        } finally {
+            if (connection) {
+                connection.release();
+            }
+        }
+    }
+);
+
+
+
+// Customer wishlist
+app.get("/api/wishlist", authenticateCustomer, async (req, res) => {
+    try {
+        const [rows] = await db.promise().execute(
+            `SELECT p.id, p.retailer_id, p.name, p.description,
+                    p.name_en, p.name_te, p.description_en, p.description_te,
+                    p.price, p.category, p.image_url, p.stock,
+                    r.shop_name, r.whatsapp_number, w.created_at AS added_at
+             FROM wishlist_items w
+             JOIN products p ON p.id = w.product_id
+             JOIN retailers r ON r.id = p.retailer_id
+             WHERE w.user_id = ?
+             ORDER BY w.created_at DESC`,
+            [Number(req.user.id)]
+        );
+        return res.json(rows);
+    } catch (error) {
+        console.error("Fetch wishlist error:", error);
+        return res.status(500).json({ error: "Unable to load wishlist." });
+    }
+});
+
+app.post("/api/wishlist/:productId", authenticateCustomer, async (req, res) => {
+    const productId = req.params.productId;
+    if (!validPositiveId(productId)) return res.status(400).json({ error: "Invalid product ID." });
+    try {
+        const [products] = await db.promise().execute(
+            "SELECT id FROM products WHERE id = ?",
+            [Number(productId)]
+        );
+        if (!products.length) return res.status(404).json({ error: "Product not found." });
+
+        await db.promise().execute(
+            "INSERT IGNORE INTO wishlist_items (user_id, product_id) VALUES (?, ?)",
+            [Number(req.user.id), Number(productId)]
+        );
+        return res.status(201).json({ message: "Product saved to wishlist." });
+    } catch (error) {
+        console.error("Add wishlist item error:", error);
+        return res.status(500).json({ error: "Unable to save product to wishlist." });
+    }
+});
+
+app.delete("/api/wishlist/:productId", authenticateCustomer, async (req, res) => {
+    const productId = req.params.productId;
+    if (!validPositiveId(productId)) return res.status(400).json({ error: "Invalid product ID." });
+    try {
+        await db.promise().execute(
+            "DELETE FROM wishlist_items WHERE user_id = ? AND product_id = ?",
+            [Number(req.user.id), Number(productId)]
+        );
+        return res.json({ message: "Product removed from wishlist." });
+    } catch (error) {
+        console.error("Remove wishlist item error:", error);
+        return res.status(500).json({ error: "Unable to remove product from wishlist." });
+    }
+});
+
+// Public ratings/reviews display. Each account can leave one review per product.
+app.get("/api/products/:id/reviews", async (req, res) => {
+    const productId = req.params.id;
+    if (!validPositiveId(productId)) return res.status(400).json({ error: "Invalid product ID." });
+    try {
+        const [summaryRows] = await db.promise().execute(
+            "SELECT COALESCE(AVG(rating), 0) AS average_rating, COUNT(*) AS review_count FROM reviews WHERE product_id = ?",
+            [Number(productId)]
+        );
+        const [reviews] = await db.promise().execute(
+            `SELECT rv.id, rv.rating, rv.review_text,
+                    rv.created_at, rv.updated_at, u.name AS customer_name
+             FROM reviews rv
+             JOIN users u ON u.id = rv.user_id
+             WHERE rv.product_id = ?
+             ORDER BY rv.created_at DESC`,
+            [Number(productId)]
+        );
+        return res.json({
+            average_rating: Number(Number(summaryRows[0].average_rating).toFixed(1)),
+            review_count: Number(summaryRows[0].review_count),
+            reviews
+        });
+    } catch (error) {
+        console.error("Fetch product reviews error:", error);
+        return res.status(500).json({ error: "Unable to load product reviews." });
+    }
+});
+
+app.get("/api/my-reviews", authenticateCustomer, async (req, res) => {
+    try {
+        const [reviews] = await db.promise().execute(
+            `SELECT rv.id, rv.product_id, p.name AS product_name,
+                    rv.rating, rv.review_text, rv.created_at, rv.updated_at
+             FROM reviews rv
+             JOIN products p ON p.id = rv.product_id
+             WHERE rv.user_id = ?
+             ORDER BY rv.updated_at DESC`,
+            [Number(req.user.id)]
+        );
+        return res.json(reviews);
+    } catch (error) {
+        console.error("Fetch my reviews error:", error);
+        return res.status(500).json({ error: "Unable to load your reviews." });
+    }
+});
+
+app.post("/api/products/:id/reviews", authenticateCustomer, async (req, res) => {
+    const productId = req.params.id;
+    const rating = Number(req.body.rating);
+    const reviewText = String(req.body.review_text || "").trim();
+
+    if (!validPositiveId(productId)) return res.status(400).json({ error: "Invalid product ID." });
+    if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+        return res.status(400).json({ error: "Rating must be an integer from 1 to 5." });
+    }
+    if (reviewText.length < 2 || reviewText.length > 1000) {
+        return res.status(400).json({ error: "Review must contain 2–1000 characters." });
+    }
+
+    try {
+        const [purchases] = await db.promise().execute(
+            `SELECT oi.id
+             FROM order_items oi
+             JOIN orders o ON o.id = oi.order_id
+             WHERE o.user_id = ? AND oi.product_id = ? AND o.status = 'delivered'
+             LIMIT 1`,
+            [Number(req.user.id), Number(productId)]
+        );
+        if (!purchases.length) {
+            return res.status(403).json({ error: "You can review this product after one of your orders is marked delivered." });
+        }
+
+        await db.promise().execute(
+            `INSERT INTO reviews (user_id, product_id, rating, review_text)
+             VALUES (?, ?, ?, ?)
+             ON DUPLICATE KEY UPDATE
+                rating = VALUES(rating),
+                review_text = VALUES(review_text),
+                updated_at = CURRENT_TIMESTAMP`,
+            [Number(req.user.id), Number(productId), rating, reviewText]
+        );
+        return res.status(201).json({ message: "Your review has been saved." });
+    } catch (error) {
+        console.error("Save review error:", error);
+        return res.status(500).json({ error: "Unable to save your review." });
+    }
+});
+
+app.delete("/api/products/:id/reviews", authenticateCustomer, async (req, res) => {
+    const productId = req.params.id;
+    if (!validPositiveId(productId)) return res.status(400).json({ error: "Invalid product ID." });
+    try {
+        await db.promise().execute(
+            "DELETE FROM reviews WHERE user_id = ? AND product_id = ?",
+            [Number(req.user.id), Number(productId)]
+        );
+        return res.json({ message: "Your review has been removed." });
+    } catch (error) {
+        console.error("Remove review error:", error);
+        return res.status(500).json({ error: "Unable to remove your review." });
+    }
+});
+
 
 // ===============================
 // 404 HANDLER
