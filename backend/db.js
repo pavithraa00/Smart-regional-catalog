@@ -1,4 +1,13 @@
+
 const mysql = require("mysql2");
+const fs = require("fs");
+
+const sslConfig = process.env.DB_SSL_CA_PATH
+    ? {
+        ca: fs.readFileSync(process.env.DB_SSL_CA_PATH),
+        rejectUnauthorized: true
+    }
+    : undefined;
 
 const db = mysql.createPool({
     host:
@@ -25,7 +34,9 @@ const db = mysql.createPool({
     database:
         process.env.MYSQLDATABASE ||
         process.env.DB_NAME ||
-        "smart_regional_catalog",
+        "smart_catalog",
+
+    ssl: sslConfig,
 
     waitForConnections: true,
     connectionLimit: 10,
